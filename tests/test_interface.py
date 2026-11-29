@@ -380,6 +380,43 @@ def test_banco_da_pagina_so_avisa_quando_o_documento_muda(servidor_com_dados, na
     ctx.close()
 
 
+def test_banco_da_pagina_nao_empilha_pedidos_com_o_servidor_lento(servidor_com_dados, navegador):
+    """29/11: com o banco lento, a busca de 20 em 20 s empilhava pedidos e o servidor parou 45 min. Agora cada
+    assinatura tem no máximo um pedido em andamento, e a aba escondida não busca."""
+    ctx, pg, erros = _pagina(navegador)
+    pg.clock.install()
+    pg.goto(servidor_com_dados + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+    expect(pg).to_have_url(servidor_com_dados + "/escritorio")
+    presos = []
+    pg.route("**/api/banco/enviados/teste-lento", lambda rota: presos.append(rota))  # o servidor "não responde"
+    pg.evaluate("""async () => { window._lentos = [];
+        const db = await window.claude.use('db');
+        db.collection('enviados').doc('teste-lento').onSnapshot(d => window._lentos.push(d.exists)); }""")
+    pg.wait_for_timeout(300)
+    pg.clock.run_for(65_000)  # três voltas do relógio com o primeiro pedido ainda sem resposta
+    pg.wait_for_timeout(300)
+    assert len(presos) == 1
+    presos.pop().fulfill(status=200, content_type="application/json", body='{"exists": false, "data": null}')
+    pg.wait_for_function("() => window._lentos.length === 1")
+    pg.wait_for_timeout(300)
+    assert len(presos) == 1  # pediram de novo durante o pedido: faz só mais um ao terminar
+    presos.pop().fulfill(status=200, content_type="application/json", body='{"exists": false, "data": null}')
+    pg.wait_for_timeout(300)
+    # aba escondida: não busca; ao voltar, busca uma vez
+    pg.evaluate("""() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+                           document.dispatchEvent(new Event('visibilitychange')); }""")
+    pg.clock.run_for(65_000)
+    pg.wait_for_timeout(300)
+    assert presos == []
+    pg.evaluate("""() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => false});
+                           document.dispatchEvent(new Event('visibilitychange')); }""")
+    pg.wait_for_timeout(300)
+    assert len(presos) == 1
+    presos.pop().fulfill(status=200, content_type="application/json", body='{"exists": false, "data": null}')
+    assert not erros, erros
+    ctx.close()
+
+
 # ---------------------------------------------------------------- botões do Apps Script (anexar comprovante e prints)
 
 GAS_INVENTADO = "https://script.google.com/macros/s/INVENTADO/exec"

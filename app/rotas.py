@@ -42,7 +42,7 @@ rotas_teste = APIRouter()
 
 
 @rotas.get("/saude", include_in_schema=False)
-def saude():
+async def saude():  # async: responde mesmo com todas as linhas de execução ocupadas (29/11)
     return {"ok": True}
 
 

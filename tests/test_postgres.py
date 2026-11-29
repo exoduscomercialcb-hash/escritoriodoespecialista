@@ -60,3 +60,14 @@ def test_fluxo_da_etapa_1_no_postgres(url_limpa):
             ("Especialista Inventado", 1, {"menu": 1})]
         assert adm.get("/api/admin/pessoas", params={"situacao": "aguardando"}).json()["pessoas"][0]["nome"] == \
             "Lider Inventado"
+
+
+def test_motor_do_postgres_aceita_os_tempos_limite(url_limpa):
+    """29/11: keepalive e tcp_user_timeout chegam ao psycopg e a conexão funciona com eles."""
+    engine = criar_engine(url_limpa)
+    assert engine.pool.timeout() == 10
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT 1")).scalar() == 1
+        info = conn.connection.dbapi_connection.info
+        assert info.get_parameters().get("keepalives") == "1"
+    engine.dispose()

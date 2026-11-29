@@ -113,3 +113,17 @@ def test_migracao_acrescenta_colunas_na_tabela_antiga(tmp_path):
     with engine.connect() as conn:
         assert conn.execute(text("SELECT nome FROM pessoas")).scalar() == "Pessoa Antiga Inventada"
     engine.dispose()
+
+
+def test_conexao_pendurada_cai_rapido_e_saude_nao_espera_o_banco():
+    """29/11: conexões penduradas no Supabase prenderam o servidor por 45 min (QueuePool esgotado)."""
+    import inspect
+
+    from app.db import POOL_ESPERA, argumentos_postgres
+    from app.rotas import saude
+    a = argumentos_postgres("postgresql+psycopg://u:s@servidor-inventado:6543/postgres")
+    assert a["sslmode"] == "require" and a["keepalives"] == 1 and a["connect_timeout"] <= 10
+    assert a["keepalives_idle"] + a["keepalives_interval"] * a["keepalives_count"] <= 60 and a["tcp_user_timeout"] <= 60000
+    assert "sslmode" not in argumentos_postgres("postgresql+psycopg://u:s@h/p?sslmode=disable")
+    assert POOL_ESPERA <= 10
+    assert inspect.iscoroutinefunction(saude)  # não precisa de linha de execução livre para responder
