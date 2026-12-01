@@ -42,7 +42,7 @@ rotas_teste = APIRouter()
 
 
 @rotas.get("/saude", include_in_schema=False)
-def saude():
+async def saude():  # async: responde mesmo com todas as linhas de execução ocupadas (29/11)
     return {"ok": True}
 
 
@@ -219,6 +219,9 @@ def print_de_reativacao(drive_id: str, request: Request, db: Session = Depends(b
     tipo = prints.imagem_que_pode_ver(db, p, drive_id)
     if tipo is None:
         raise HTTPException(404, "Print não encontrado.")
+    # 30/11: devolve a conexão do banco antes de ir ao Drive. Com a lista de prints aberta, dezenas de imagens
+    # baixando seguravam as 5 conexões e o site parou.
+    db.close()
     try:
         conteudo = prints.baixar(request.app.state, config(request), drive_id)
     except GoogleErro:

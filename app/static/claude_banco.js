@@ -24,27 +24,39 @@
 
   function avisar(colecao) { assinaturas.forEach(a => { if (a.colecao === colecao) a.buscar(); }); }
 
-  // pede o caminho e só entrega à página se mudou desde a última entrega desta assinatura
+  // pede o caminho e só entrega à página se mudou desde a última entrega desta assinatura.
+  // 29/11: nunca dois pedidos da mesma assinatura ao mesmo tempo. Com o banco lento, a busca de 20 em 20 s empilhava
+  // pedidos (22 assinaturas por aba) e o servidor ficou 45 min sem responder. Se pedirem de novo durante um pedido
+  // (ex.: logo depois de gravar), faz só mais um ao terminar.
   function quandoMudar(caminho, entregar, falha) {
-    let ultimo = null, pedidos = 0, visto = 0;
-    return () => {
-      const n = ++pedidos;
-      return pedir('GET', caminho).then(r => {
-        if (n < visto) return;  // chegou depois de uma resposta mais nova (ex.: busca antiga x busca depois de gravar)
-        visto = n;
+    let ultimo = null, emCurso = null, deNovo = false;
+    const buscar = () => {
+      if (emCurso) { deNovo = true; return emCurso; }
+      emCurso = pedir('GET', caminho).then(r => {
         const texto = JSON.stringify(r);
         if (texto === ultimo) return;
         ultimo = texto;
         entregar(r);
-      }, e => falha && falha(e));
+      }, e => falha && falha(e)).finally(() => {
+        emCurso = null;
+        if (deNovo) { deNovo = false; buscar(); }
+      });
+      return emCurso;
     };
+    return buscar;
   }
+
+  // com a aba escondida não busca (o navegador junta os relógios atrasados e dispara tudo de uma vez ao voltar);
+  // ao voltar, busca uma vez
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) assinaturas.forEach(a => a.buscar());
+  });
 
   function assinar(colecao, buscar) {
     const a = { colecao, buscar };
     assinaturas.add(a);
     buscar();
-    const t = setInterval(buscar, INTERVALO);
+    const t = setInterval(() => { if (!document.hidden) buscar(); }, INTERVALO);
     return () => { clearInterval(t); assinaturas.delete(a); };
   }
 

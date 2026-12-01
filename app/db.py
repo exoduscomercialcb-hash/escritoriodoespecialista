@@ -84,10 +84,23 @@ def criar_engine(url: str) -> Engine:
             conn.execute("PRAGMA foreign_keys=ON")
 
         return engine
-    connect_args = {} if "sslmode=" in url else {"sslmode": "require"}
-    # Poucas conexões: o pooler do Supabase no plano gratuito tem limite baixo.
     return create_engine(url, pool_pre_ping=True, pool_size=3, max_overflow=2, pool_recycle=1800,
-                         connect_args=connect_args)
+                         pool_timeout=POOL_ESPERA, connect_args=argumentos_postgres(url))
+
+
+# Poucas conexões: o pooler do Supabase no plano gratuito tem limite baixo.
+# 29/11: o servidor ficou 45 min sem responder ("QueuePool limit ... timed out"). Agora uma conexão que o Supabase
+# deixou pendurada cai em menos de 1 min (keepalive e tempo limite de TCP) em vez de prender a linha por 15 min, e
+# quem espera conexão desiste em 10 s em vez de 30 s.
+POOL_ESPERA = 10
+
+
+def argumentos_postgres(url: str) -> dict:
+    args = {"connect_timeout": 10, "keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10,
+            "keepalives_count": 3, "tcp_user_timeout": 60000}
+    if "sslmode=" not in url:
+        args["sslmode"] = "require"
+    return args
 
 
 class Pacote(Base):
