@@ -522,3 +522,32 @@ def test_conferir_veiculo_no_painel(tmp_path, navegador):
         assert not erros, erros
         ctx.close()
     assert len(falso.pedidos) == 3
+
+
+# ---------------------------------------------------------------- Painel > Atualizações > Rastreador por meta batida
+
+def test_meta_batida_no_painel(tmp_path, navegador):
+    """O administrador envia a planilha, confere o resumo e grava (planilha e nomes inventados)."""
+    from .test_meta_batida import _planilha
+
+    with _subir_servidor(tmp_path / "teste.db", lambda s: None) as url:
+        ctx, pg, erros = _pagina(navegador, 390)
+        pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+        pg.click('#home a[data-painel="1"]')
+        pg.click('[data-adm="atu"]')
+        pg.click("#boxMeta summary")
+        pg.fill("#metaMes", "2026-11")
+        pg.set_input_files("#metaArquivo", files=[{"name": "meta.xlsx", "buffer": _planilha(),
+                                                   "mimeType": "application/octet-stream"}])
+        expect(pg.locator("#metaNome")).to_have_text("meta.xlsx")
+        pg.click("#metaConferir")
+        expect(pg.locator("#metaResultado .ok-msg")).to_contain_text("Conferência: 6 veículo(s) na planilha · 6 novo(s)")
+        expect(pg.locator("#metaResultado")).to_contain_text("Contrato de outro mês no SGA: continuam cobrados (1)")
+        expect(pg.locator("#metaResultado")).to_contain_text("dia de meta fora do mês escolhido (03/12)")
+        expect(pg.locator("#metaGravar")).to_be_visible()
+        pg.click("#metaGravar")
+        expect(pg.locator("#metaResultado .ok-msg")).to_contain_text("Gravado. 6 veículo(s) na planilha · 6 novo(s)")
+        expect(pg.locator("#metaGravar")).to_be_hidden()
+        assert _sem_rolagem_lateral(pg)
+        assert not erros, erros
+        ctx.close()
