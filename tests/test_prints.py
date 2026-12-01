@@ -297,3 +297,42 @@ def test_lista_da_reativ_so_com_os_prints_que_cada_um_pode_ver(app, admin, novo_
     assert c["Lider Elite Inventado"].get("/api/banco/reativ/dono-inventado").json()["data"] == \
         {"p": {"pb": antigo()["p"]["pb"]}}
     assert admin.get("/api/banco/reativ/dono-inventado").json()["data"]["outro"] == 1
+
+
+def test_print_nao_segura_o_banco_enquanto_baixa_e_fica_na_memoria(app, admin, db):
+    """30/11: a lista de prints pediu dezenas de imagens de uma vez; cada uma segurava uma conexão do banco enquanto
+    baixava do Drive e o site parou. Agora a conexão volta antes do Drive, e a imagem já baixada não vai ao Drive."""
+    from sqlalchemy import event
+    _preparar(db)
+    pr.atualizar_prints(app.state.Sessao, CFG, http=DriveFalso().cliente())
+    engine = app.state.Sessao.kw["bind"]
+    presas = {"n": 0}
+    event.listen(engine, "checkout", lambda *a: presas.__setitem__("n", presas["n"] + 1))
+    event.listen(engine, "checkin", lambda *a: presas.__setitem__("n", presas["n"] - 1))
+    db.close()
+    presas["n"] = 0
+    durante = []
+    falso = DriveFalso()
+
+    def drive(pedido):
+        if pedido.url.params.get("alt") == "media":
+            durante.append(presas["n"])
+        return falso(pedido)
+    app.state.google_prints = ClienteGoogle(CHAVE, http=httpx2.Client(transport=httpx2.MockTransport(drive)))
+    assert admin.get("/api/print/" + NOVO).status_code == 200
+    assert durante == [0]  # nenhuma conexão do banco presa enquanto o Drive responde
+    r = admin.get("/api/print/" + NOVO)
+    assert r.status_code == 200 and r.content == PNG and len(falso.baixados()) == 1  # da memória
+    # a memória não pula a conferência: registro apagado, a imagem deixa de abrir
+    db.query(Documento).filter(Documento.doc_id == "drive-2026-11").delete(synchronize_session=False)
+    db.commit()
+    assert admin.get("/api/print/" + NOVO).status_code == 404
+
+
+def test_memoria_dos_prints_tem_limite(monkeypatch):
+    from types import SimpleNamespace
+    estado = SimpleNamespace(google_prints=SimpleNamespace(baixar=lambda i: b"x" * 400))
+    monkeypatch.setattr(pr, "CACHE_MAXIMO", 1000)
+    for i in range(5):
+        pr.baixar(estado, CFG, f"id-{i}")
+    assert list(estado.cache_prints) == ["id-3", "id-4"]  # as mais antigas saíram

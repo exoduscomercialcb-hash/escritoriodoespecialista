@@ -22,6 +22,7 @@ import json
 import logging
 import re
 import threading
+from collections import OrderedDict
 from datetime import datetime
 
 from sqlalchemy import select
@@ -325,12 +326,29 @@ def imagem_que_pode_ver(db: Session, p: Pessoa, drive_id: str) -> str | None:
     return item["mime"]
 
 
+CACHE_MAXIMO = 40 * 1024 * 1024  # 40 MB de imagens na memória do servidor (um print tem poucas centenas de KB)
+
+
 def baixar(app_state, cfg: Config, drive_id: str) -> bytes:
-    """A imagem pela conta de serviço. O cliente fica guardado no servidor (o login do Google vale 1 hora)."""
+    """A imagem pela conta de serviço. O cliente fica guardado no servidor (o login do Google vale 1 hora).
+
+    30/11: abrir a lista de prints pede dezenas de imagens de uma vez; as já baixadas ficam na memória (as mais
+    antigas saem primeiro), para não ir ao Drive de novo. Quem chama já conferiu se a pessoa pode ver."""
     with _cliente_da_rota:
+        cache = getattr(app_state, "cache_prints", None)
+        if cache is None:
+            cache = app_state.cache_prints = OrderedDict()
+        if drive_id in cache:
+            cache.move_to_end(drive_id)
+            return cache[drive_id]
         cliente = getattr(app_state, "google_prints", None)
         if cliente is None:
             if not cfg.google_service_account_json:
                 raise GoogleErro("a chave do Google não está no Render")
             cliente = app_state.google_prints = ClienteGoogle(cfg.google_service_account_json)
-    return cliente.baixar(drive_id)
+    conteudo = cliente.baixar(drive_id)
+    with _cliente_da_rota:
+        cache[drive_id] = conteudo
+        while sum(len(v) for v in cache.values()) > CACHE_MAXIMO and len(cache) > 1:
+            cache.popitem(last=False)
+    return conteudo
