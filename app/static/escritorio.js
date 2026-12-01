@@ -304,6 +304,7 @@
     $('atuComprovantes').hidden = EU.pessoa.tipo !== 'admin';
     $('atuPrints').hidden = EU.pessoa.tipo !== 'admin';
     $('boxConferir').hidden = EU.pessoa.tipo !== 'admin';
+    $('boxMeta').hidden = EU.pessoa.tipo !== 'admin';
     const pausa = $('atuPausa');
     $('atuPausaBox').hidden = !r.sga_pausado;
     $('atuRetirarPausa').hidden = EU.pessoa.tipo !== 'admin';
@@ -438,6 +439,42 @@
     } catch (e) { res.replaceChildren(h('p', { class: 'err' }, e.message)); }
     b.disabled = false;
   });
+
+  /* Rastreador não cobrado por meta batida (comp/regras): confere a planilha e só grava quando o administrador pede */
+  const META = { arquivo: null };
+  (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); $('metaMes').value = d.toISOString().slice(0, 7); })();
+  $('metaArquivo').addEventListener('change', async ev => {
+    const arq = ev.target.files[0]; ev.target.value = ''; $('metaGravar').hidden = true; $('metaResultado').replaceChildren();
+    if (!arq) return;
+    const bytes = new Uint8Array(await arq.arrayBuffer()); let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    META.arquivo = btoa(bin); $('metaNome').textContent = arq.name;
+  });
+  function resultadoMeta(r) {
+    const partes = [h('p', { class: 'ok-msg' }, (r.gravado ? 'Gravado. ' : 'Conferência: ') + r.veiculos + ' veículo(s) na planilha · ' +
+      r.novos + ' novo(s) · ' + r.atualizados + ' atualizado(s) · ' + r.iguais + ' já estavam assim' +
+      (r.gravado ? ' · ' + r.adesoes_mudaram + ' adesão(ões) mudaram nos cards.' : '. Exemplo de observação: "' + r.exemplo + '".'))];
+    const lista = (titulo, itens, txt) => { if (itens.length) partes.push(h('p', { class: 'hint' }, h('b', {}, titulo + ' (' + itens.length + '): '), itens.map(txt).join(' · '))); };
+    lista('Contrato de outro mês no SGA: continuam cobrados', r.contrato_outro_mes, i => i.ref + (i.nome ? ' (' + i.nome + ')' : ''));
+    lista('Não gravados', r.conflitos, i => i.ref + ': ' + i.motivo);
+    lista('Linhas ignoradas', r.ignoradas, i => i.aba + ', linha ' + i.linha + ' (' + i.ref + '): ' + i.motivo);
+    return partes;
+  }
+  async function enviarMeta(gravar) {
+    const res = $('metaResultado');
+    if (!META.arquivo) { res.replaceChildren(h('p', { class: 'err' }, 'Escolha a planilha.')); return; }
+    $('metaConferir').disabled = $('metaGravar').disabled = true;
+    res.replaceChildren(h('p', { class: 'hint' }, gravar ? 'Gravando…' : 'Conferindo…'));
+    try {
+      const r = await api('/api/admin/meta-batida', { corpo: { arquivo: META.arquivo, mes: $('metaMes').value, gravar } });
+      res.replaceChildren(...resultadoMeta(r));
+      $('metaGravar').hidden = gravar || !(r.novos + r.atualizados);
+    } catch (e) { res.replaceChildren(h('p', { class: 'err' }, e.message)); }
+    $('metaConferir').disabled = $('metaGravar').disabled = false;
+  }
+  $('metaForm').addEventListener('submit', ev => { ev.preventDefault(); enviarMeta(false); });
+  $('metaGravar').addEventListener('click', () => enviarMeta(true));
+  $('metaMes').addEventListener('change', () => { $('metaGravar').hidden = true; });
 
   /* Acessos */
   async function prepararAcessos() {

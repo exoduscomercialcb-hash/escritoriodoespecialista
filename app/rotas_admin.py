@@ -1,6 +1,8 @@
 """API do painel do administrador: Cadastros, Links de cadastro e Acessos."""
 from __future__ import annotations
 
+import base64
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import case, select
@@ -12,6 +14,7 @@ from .busca.completa import motivo_para_nao_rodar, rodar_em_segundo_plano
 from .busca.conferir import conferir_veiculo
 from .comprovantes import atualizar_comprovantes
 from .prints import atualizar_prints
+from .meta_batida import aplicar_meta_batida
 from .cadastro import MODELO_PLANILHA, criar_pre_cadastro, importar_planilha, planilha_de_cadastros
 from .config import EQUIPES, SITUACOES, TIPOS
 from .dados import importar_sistema_atual, resumo_da_importacao
@@ -46,6 +49,12 @@ class CorpoPessoaNova(BaseModel):
 
 class CorpoPlanilha(BaseModel):
     texto: str
+
+
+class CorpoMetaBatida(BaseModel):
+    arquivo: str  # a planilha .xlsx em base64
+    mes: str      # AAAA-MM
+    gravar: bool = False
 
 
 class CorpoConferir(BaseModel):
@@ -200,6 +209,18 @@ def conferir(corpo: CorpoConferir, request: Request, db: Session = Depends(banco
         raise HTTPException(403, "Só o administrador confere veículos no SGA.")
     return conferir_veiculo(db, config(request), corpo.busca, data=corpo.data, pessoa_id=quem.id,
                             http=getattr(request.app.state, "http_sga", None))  # http_sga: só nos testes
+
+
+@rotas_admin.post("/meta-batida", dependencies=[Depends(exige_json)])
+def meta_batida(corpo: CorpoMetaBatida, db: Session = Depends(banco), quem: Pessoa = Depends(exige_painel)):
+    """Rastreador não cobrado nos veículos dos dias de meta batida (só o administrador). gravar=False só confere."""
+    if quem.tipo != "admin":
+        raise HTTPException(403, "Só o administrador libera o rastreador por meta batida.")
+    try:
+        conteudo = base64.b64decode(corpo.arquivo, validate=True)
+    except ValueError:
+        raise HTTPException(400, "Arquivo inválido.") from None
+    return aplicar_meta_batida(db, conteudo, corpo.mes, quem, corpo.gravar)
 
 
 @rotas_admin.post("/atualizacoes/testar", dependencies=[Depends(exige_json)])
