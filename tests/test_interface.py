@@ -588,3 +588,34 @@ def test_meta_batida_no_painel(tmp_path, navegador):
         assert _sem_rolagem_lateral(pg)
         assert not erros, erros
         ctx.close()
+
+
+# ---------------------------------------------------------------- Painel > Atualizações > Dados do sistema atual: ligar
+
+def test_ligar_cadastro_ao_especialista_no_painel(tmp_path, navegador):
+    """Quem está sem dados aparece com a lista dos especialistas livres e a sugestão marcada (nomes inventados)."""
+    def preparar(s):
+        guardar(s, "importacao", {"gerado_em": "2026-12-03 06:00", "importado_em": "2026-12-03T09:00:00+00:00"},
+                "importacao")
+        guardar(s, "all", PACOTE_ALL, "importacao")
+        guardar(s, "esp:NALVA", {"nome": "Nalva", "sga": [], "eqs": ["EXODUS BENEFICIOS"]}, "importacao")
+        guardar(s, "e:NALVA", {"esp": "Nalva", "vi": {"t": "VI"}}, "importacao")
+        guardar(s, "rm:NALVA", [], "importacao")
+        s.add(Pessoa(nome="Jucinalva Inventada Costa", email="juci@exemplo.com.br", tipo="especialista",
+                     equipe="Exodus Benefícios", situacao="ativo"))
+        s.commit()
+
+    with _subir_servidor(tmp_path / "teste.db", preparar) as url:
+        ctx, pg, erros = _pagina(navegador, 390)
+        pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+        pg.click('#home a[data-painel="1"]')
+        pg.click('[data-adm="atu"]')
+        pg.click("#boxSistemaAtual summary")
+        seletor = pg.locator('#impAtualSituacao select[aria-label="Especialista de Jucinalva Inventada Costa"]')
+        expect(seletor).to_have_value("NALVA")  # sugestão: o apelido está dentro do 1º nome
+        pg.locator("#impAtualSituacao .lig-row button", has_text="Ligar").click()
+        expect(pg.locator("#impAtualSituacao")).to_contain_text("Jucinalva Inventada Costa → Nalva")
+        expect(pg.locator("#impAtualSituacao .err")).to_have_count(0)
+        assert _sem_rolagem_lateral(pg)
+        assert not erros, erros
+        ctx.close()

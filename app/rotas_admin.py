@@ -17,7 +17,7 @@ from .prints import atualizar_prints
 from .meta_batida import aplicar_meta_batida
 from .cadastro import MODELO_PLANILHA, criar_pre_cadastro, importar_planilha, planilha_de_cadastros
 from .config import EQUIPES, SITUACOES, TIPOS
-from .dados import importar_sistema_atual, resumo_da_importacao
+from .dados import importar_sistema_atual, ligar_especialista, resumo_da_importacao
 from .db import Pessoa
 from .dependencias import banco, config, exige_json, exige_painel
 from .servicos import (atualizar_pessoa, data_do_filtro, excluir_pessoa, lideres, limpar_espacos, pessoa_para_json,
@@ -49,6 +49,11 @@ class CorpoPessoaNova(BaseModel):
 
 class CorpoPlanilha(BaseModel):
     texto: str
+
+
+class CorpoLigar(BaseModel):
+    pessoa_id: int
+    especialista: str = ""  # vazio desliga
 
 
 class CorpoMetaBatida(BaseModel):
@@ -150,6 +155,14 @@ async def importar_do_sistema_atual(request: Request, db: Session = Depends(banc
     except ValueError:
         raise HTTPException(400, "O arquivo não é um JSON válido.") from None
     return importar_sistema_atual(db, exp)
+
+
+@rotas_admin.post("/ligar-especialista", dependencies=[Depends(exige_json)])
+def ligar(corpo: CorpoLigar, db: Session = Depends(banco), quem: Pessoa = Depends(exige_painel)):
+    """Liga o cadastro ao especialista do sistema atual quando o nome não bate (só o administrador)."""
+    if quem.tipo != "admin":
+        raise HTTPException(403, "Só o administrador liga cadastros aos dados.")
+    return ligar_especialista(db, corpo.pessoa_id, corpo.especialista, quem)
 
 
 @rotas_admin.get("/atualizacoes")

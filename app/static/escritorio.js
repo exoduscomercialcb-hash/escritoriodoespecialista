@@ -331,7 +331,42 @@
   function resumoImportacao(r) {
     if (!r.importado) return [h('p', { class: 'hint' }, 'Ainda não houve importação.')];
     return [h('p', { class: 'ok-msg' }, 'Importado em ' + r.importado_em_txt + ': meses ' + r.meses.join(' a ') + ', ' + r.especialistas + ' especialistas, ' + r.linhas_remarketing + ' linhas no remarketing, equipes ' + r.equipes.join(', ') + '.'),
-      ...(r.sem_ligacao.length ? [h('p', { class: 'err' }, 'Sem dados ligados (o nome do cadastro não bate com o nome no SGA): ' + r.sem_ligacao.map(x => x.nome).join(', ') + '.')] : [])];
+      ...(r.sem_ligacao.length ? [h('p', { class: 'err' }, 'Sem dados ligados (o nome do cadastro não bate com o nome no SGA): ' + r.sem_ligacao.map(x => x.nome).join(', ') + '.')] : []),
+      ...ligacoes(r)];
+  }
+  /* 03/12: ligar à mão o cadastro ao especialista do sistema atual (ex.: vendedora interna com o apelido do Power CRM) */
+  function ligacoes(r) {
+    const partes = [];
+    const pessoas = (r.sem_ligacao || []).filter(x => x.tipo !== 'lider');
+    if (pessoas.length && (r.livres || []).length) {
+      partes.push(h('p', { class: 'hint' }, 'Ligue cada cadastro ao especialista do sistema atual (a sugestão já vem marcada quando o nome parece o mesmo):'));
+      for (const x of pessoas) {
+        const sel = h('select', { class: 'field', 'aria-label': 'Especialista de ' + x.nome, 'data-ligar': x.id },
+          h('option', { value: '' }, 'Escolha o especialista…'),
+          ...r.livres.map(e => h('option', { value: e.chave, selected: e.chave === x.sugestao ? '' : null }, e.nome)));
+        const b = h('button', { class: 'btn', type: 'button' }, 'Ligar');
+        b.addEventListener('click', () => ligar(x.id, sel.value, b));
+        partes.push(h('div', { class: 'row lig-row' }, h('span', { class: 'lig-nome' }, x.nome), sel, b));
+      }
+    }
+    if ((r.ligados || []).length) {
+      partes.push(h('p', { class: 'hint' }, 'Ligados à mão:'));
+      for (const x of r.ligados) {
+        const b = h('button', { class: 'btn sm', type: 'button' }, 'Desligar');
+        b.addEventListener('click', () => ligar(x.id, '', b));
+        partes.push(h('div', { class: 'row lig-row' }, h('span', { class: 'lig-nome' }, x.nome + ' → ' + x.especialista), b));
+      }
+    }
+    return partes;
+  }
+  async function ligar(pessoaId, especialista, botao) {
+    if (especialista === undefined) return;
+    botao.disabled = true;
+    try {
+      const r = await api('/api/admin/ligar-especialista', { corpo: { pessoa_id: pessoaId, especialista } });
+      $('impAtualSituacao').replaceChildren(...resumoImportacao(r));
+      toast(especialista ? 'Cadastro ligado aos dados.' : 'Ligação desfeita.');
+    } catch (e) { toast(e.message); botao.disabled = false; }
   }
   let ARQ_ATUAL = null;
   $('impAtualArquivo').addEventListener('change', ev => {

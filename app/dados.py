@@ -121,18 +121,28 @@ def resumo_da_importacao(db: Session) -> dict:
         return {"importado": False}
     geral = ler(db, "all") or {}
     meses = geral.get("meses_base") or []
-    sem_ligacao = []
-    for p in db.scalars(select(Pessoa).where(Pessoa.situacao != "bloqueado").order_by(Pessoa.nome)):
-        if p.tipo in PERFIS_GERAIS:
-            continue
-        if _chave_do_pacote(db, p) is None:
+    esps, vinculos = _especialistas(db), ler(db, VINCULOS) or {}
+    sem_ligacao, usados = [], set()
+    pessoas = [p for p in db.scalars(select(Pessoa).where(Pessoa.situacao != "bloqueado").order_by(Pessoa.nome))
+               if p.tipo not in PERFIS_GERAIS]
+    for p in pessoas:
+        nome = _especialista_da_pessoa(db, p, esps, vinculos)
+        if nome:
+            usados.add(nome)
+        if _chave_do_pacote(db, p, nome) is None:
             sem_ligacao.append({"id": p.id, "nome": p.nome, "tipo": p.tipo})
+    livres = sorted(set(esps) - usados)
+    for item in sem_ligacao:
+        item["sugestao"] = _sugestao(item["nome"], livres) if item["tipo"] != "lider" else ""
     return {
         "importado": True, "gerado_em": info.get("gerado_em"), "importado_em_txt": formatar(_data(info)),
         "meses": [meses[0], meses[-1]] if meses else [], "equipes": [c[2:] for c in chaves(db, "t:")],
         "especialistas": len(chaves(db, "esp:")), "linhas_remarketing": sum(len(ler(db, c) or []) for c in chaves(db, "rm:")),
         "marcacoes": info.get("marcacoes", 0),
         "sem_ligacao": sem_ligacao,
+        "livres": [{"chave": n, "nome": esps[n].get("nome") or n} for n in livres],
+        "ligados": [{"id": p.id, "nome": p.nome, "especialista": esps[vinculos[str(p.id)]].get("nome")
+                     or vinculos[str(p.id)]} for p in pessoas if vinculos.get(str(p.id)) in esps],
     }
 
 
@@ -145,17 +155,65 @@ def _data(info: dict):
 
 # ---------------------------------------------------------------- o pacote de cada pessoa
 
-def _especialista_da_pessoa(db: Session, p: Pessoa) -> str | None:
-    """Acha o especialista do sistema atual pelo nome completo do cadastro (igual ao nome no SGA)."""
+VINCULOS = "vinculos"  # {id do cadastro: nome do especialista no sistema atual}, gravado pelo administrador no painel
+
+
+def _especialistas(db: Session) -> dict[str, dict]:
+    return {c[4:]: ler(db, c) or {} for c in chaves(db, "esp:")}
+
+
+def _especialista_da_pessoa(db: Session, p: Pessoa, esps: dict[str, dict] | None = None,
+                            vinculos: dict | None = None) -> str | None:
+    """Acha o especialista do sistema atual: primeiro a ligação feita no painel (03/12: a vendedora interna está no
+    sistema atual com o apelido do Power CRM, que não bate com o nome do cadastro); senão, pelo nome completo do
+    cadastro (igual ao nome no SGA)."""
+    esps = _especialistas(db) if esps is None else esps
+    vinculos = (ler(db, VINCULOS) or {}) if vinculos is None else vinculos
+    ligado = vinculos.get(str(p.id))
+    if ligado and ligado in esps:
+        return ligado
     alvo = N(p.nome)
-    for chave in chaves(db, "esp:"):
-        esp = ler(db, chave) or {}
-        if alvo == chave[4:] or alvo in (esp.get("sga") or []):
-            return chave[4:]
+    for nome, esp in esps.items():
+        if alvo == nome or alvo in (esp.get("sga") or []):
+            return nome
     return None
 
 
-def _chave_do_pacote(db: Session, p: Pessoa) -> str | None:
+def _sugestao(nome_cadastro: str, livres: list[str]) -> str:
+    """O especialista livre mais provável: um nome contido no outro (NALVA em JUCINALVA) ou o mesmo 1º nome."""
+    palavras = N(nome_cadastro).split()
+    if not palavras:
+        return ""
+    for livre in livres:
+        lp = livre.split()
+        if lp and (lp[0] == palavras[0] or lp[0] in palavras[0] or palavras[0] in lp[0]) and \
+                (len(lp) == 1 or set(lp[1:]) & set(palavras[1:])):
+            return livre
+    return next((livre for livre in livres if livre.split() and livre.split()[0] == palavras[0]), "")
+
+
+def ligar_especialista(db: Session, pessoa_id: int, especialista: str, quem: Pessoa) -> dict:
+    """Liga (ou desliga, com especialista vazio) o cadastro ao especialista do sistema atual."""
+    p = db.get(Pessoa, pessoa_id)
+    if p is None:
+        raise ErroRegra("Cadastro não encontrado.")
+    vinculos = dict(ler(db, VINCULOS) or {})
+    nome = N(especialista)
+    if nome:
+        if db.get(Pacote, "esp:" + nome) is None:
+            raise ErroRegra("Especialista não encontrado nos dados do sistema atual.")
+        dono = next((pid for pid, n in vinculos.items() if n == nome and pid != str(p.id)), None)
+        if dono:
+            raise ErroRegra("Esse especialista já está ligado a outro cadastro.")
+        vinculos[str(p.id)] = nome
+    else:
+        vinculos.pop(str(p.id), None)
+    guardar(db, VINCULOS, vinculos, "painel")
+    db.commit()
+    return resumo_da_importacao(db)
+
+
+def _chave_do_pacote(db: Session, p: Pessoa, nome: str | None = None) -> str | None:
     if p.tipo in PERFIS_GERAIS:
         return "all"
     if p.tipo == "lider":
@@ -163,7 +221,7 @@ def _chave_do_pacote(db: Session, p: Pessoa) -> str | None:
             if db.get(Pacote, "t:" + N(equipe)) is not None:
                 return "t:" + N(equipe)
         return None
-    nome = _especialista_da_pessoa(db, p)
+    nome = nome or _especialista_da_pessoa(db, p)
     return "e:" + nome if nome and db.get(Pacote, "e:" + nome) is not None else None
 
 
