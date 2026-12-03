@@ -628,7 +628,15 @@ def test_comprovantes_em_tela_cheia_e_ja_pago_em_lote(servidor_com_dados, navega
     (liderado que adiantou a adesão) e a linha fica preta. Dados inventados."""
     ctx, pg, erros = _pagina(navegador, 1600)
     pg.goto(servidor_com_dados + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+    expect(pg).to_have_url(servidor_com_dados + "/escritorio")
+    pg.wait_for_load_state("networkidle")
+    pg.evaluate("""() => fetch('/api/banco/comp/2026-11', {method: 'PATCH', headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({TST2B01: {pg: 300}})})""")  # valor pago lançado
+    pg.reload()
     pg.click('#home [data-go="cp"]')
+    stat = lambda nome: pg.locator("#cpStats .stat", has=pg.locator(f'span:text-is("{nome}")')).locator("b")  # noqa: E731
+    expect(stat("Total a receber")).to_have_text("R$\xa0300,00")
+    expect(stat("Já pago")).to_have_text("0 · −R$\xa00,00")
     largura = pg.evaluate("() => document.querySelector('#cpView').getBoundingClientRect().width")
     assert largura > 1500, largura  # antes ficava em 1240 px
     linha = pg.locator("#cpList tr", has=pg.locator('input[data-sel="TST2B01"]'))
@@ -637,7 +645,11 @@ def test_comprovantes_em_tela_cheia_e_ja_pago_em_lote(servidor_com_dados, navega
     pg.click("#cpBkPa")
     expect(pg.locator("#toast")).to_contain_text("marcada(s) como já paga(s)")
     expect(linha).to_have_class("cpp")
-    expect(linha.locator(".pill.pa")).to_have_text("Já pago")
+    expect(linha.locator(".pill.pa")).to_have_text("Já pago · R$\xa0300,00")
+    # 03/12: o que já foi pago sai do total a receber e aparece em "Já pago"
+    expect(stat("Já pago")).to_have_text("1 · −R$\xa0300,00")
+    expect(stat("Total a receber")).to_have_text("R$\xa00,00")
+    expect(pg.locator("#cpRes tr.tot")).to_contain_text("− R$\xa0300,00")
     doc = pg.evaluate("() => fetch('/api/banco/comp/2026-11').then(r => r.json())")["data"]
     assert doc["TST2B01"]["pa"] is True and doc["TST2B01"]["paby"] == "Coordenação" and doc["TST2B01"]["paat"]
     # filtro da coluna e retirar
@@ -648,5 +660,6 @@ def test_comprovantes_em_tela_cheia_e_ja_pago_em_lote(servidor_com_dados, navega
     expect(pg.locator("#toast")).to_contain_text('"Já pago" retirado de 1')
     doc = pg.evaluate("() => fetch('/api/banco/comp/2026-11').then(r => r.json())")["data"]
     assert doc["TST2B01"]["pa"] is False
+    expect(stat("Total a receber")).to_have_text("R$\xa0300,00")  # voltou para o total a receber
     assert not erros, erros
     ctx.close()

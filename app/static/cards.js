@@ -1139,7 +1139,8 @@ function cpCalc(r) {
   const vc = r.cp && r.cp.v != null && r.cp.v !== '' ? +r.cp.v : null;   // valor informado no comprovante
   const pg = mk.pg != null && mk.pg !== '' ? +mk.pg : null;                // valor lançado como pago pelo financeiro/coordenação
   const v = pg != null ? pg : vc;
-  return { mk, inst, nc, isen, lagos, desc, v, vc, pg, rec: (v || 0) - desc, ok: !!mk.ok, pa: !!mk.pa, tem: !!r.cp || pg != null, comp: !!r.cp };   // pa: já pago (03/12)
+  const liq = (v || 0) - desc, ja = mk.pa ? liq : 0;   // 03/12 (Rafael): o que já foi pago sai do "a receber" e aparece em "Já pago"
+  return { mk, inst, nc, isen, lagos, desc, v, vc, pg, liq, ja, rec: liq - ja, ok: !!mk.ok, pa: !!mk.pa, tem: !!r.cp || pg != null, comp: !!r.cp };
 }
 if (location.protocol === 'file:') window.__teste = { cpMark: r => cpMark(r), cpCalc: r => cpCalc(r), cpKey: r => cpKey(r), renderCanc: () => renderCanc(), dynDe: r => dynDe(r), get CP() { return CP; }, get E() { return E; }, get S() { return S; } };   // só nos testes de regressão (arquivo local); no link publicado não existe
 function setupCP() {
@@ -1180,25 +1181,25 @@ async function renderCP() {
   if (CP.esp) rows = rows.filter(r => r.esp === CP.esp);
   const C = rows.map(r => ({ r, c: cpCalc(r) }));
   const sv = f => C.filter(x => f(x.c)).reduce((a, x) => a + (x.c.v || 0), 0);
-  const tot = { n: C.length, com: C.filter(x => x.c.tem).length, ag: C.filter(x => x.c.tem && !x.c.ok).length, ok: C.filter(x => x.c.ok).length, vEnv: sv(c => c.tem), vAg: sv(c => c.tem && !c.ok), vOk: sv(c => c.ok), desc: C.reduce((a, x) => a + x.c.desc, 0), nd: C.filter(x => x.c.desc > 0).length, rec: C.reduce((a, x) => a + x.c.rec, 0) };
+  const tot = { n: C.length, com: C.filter(x => x.c.tem).length, ag: C.filter(x => x.c.tem && !x.c.ok).length, ok: C.filter(x => x.c.ok).length, vEnv: sv(c => c.tem), vAg: sv(c => c.tem && !c.ok), vOk: sv(c => c.ok), desc: C.reduce((a, x) => a + x.c.desc, 0), nd: C.filter(x => x.c.desc > 0).length, ja: C.reduce((a, x) => a + x.c.ja, 0), nja: C.filter(x => x.c.pa).length, rec: C.reduce((a, x) => a + x.c.rec, 0) };
   const per = mlab(CP.mes), teamName = CP.team ? (d.nomes[CP.team] || CP.team) : (E.esp || '');
   $('cpTitle').textContent = 'Comprovante de adesões' + (teamName ? ' · ' + teamName : '');
   $('cpSub').textContent = (teamName && d.leaders[CP.team] ? 'Líder: ' + d.leaders[CP.team] + ' · ' : '') + per + ' · adesões do SGA · instalação do rastreador pelos atendimentos do SGA: na base desconta ' + brl(50) + ', na residência ' + brl(100) + ', associado da Região dos Lagos ' + brl(LAGOS_VAL) + ', sem atendimento de instalação não desconta · baixa = pagamento conferido e validado pelo financeiro.';
-  const cpSt = [[nf(tot.n), 'Adesões'], [nf(tot.com) + ' · ' + brl(tot.vEnv), 'Comprovantes enviados'], [nf(tot.ag) + ' · ' + brl(tot.vAg), 'Aguardando baixa do financeiro'], [nf(tot.ok) + ' · ' + brl(tot.vOk), 'Com baixa (validadas)'], [nf(tot.nd) + ' · −' + brl(tot.desc), 'Desconto instalação do rastreador', 'neg'], [brl(tot.rec), 'Total a receber']];
+  const cpSt = [[nf(tot.n), 'Adesões'], [nf(tot.com) + ' · ' + brl(tot.vEnv), 'Comprovantes enviados'], [nf(tot.ag) + ' · ' + brl(tot.vAg), 'Aguardando baixa do financeiro'], [nf(tot.ok) + ' · ' + brl(tot.vOk), 'Com baixa (validadas)'], [nf(tot.nd) + ' · −' + brl(tot.desc), 'Desconto instalação do rastreador', 'neg'], [nf(tot.nja) + ' · −' + brl(tot.ja), 'Já pago', 'neg'], [brl(tot.rec), 'Total a receber']];
   $('cpStats').innerHTML = cpSt.map(([v, l, c]) => `<div class="stat"><b class="num${c ? ' ' + c : ''}">${v}</b><span>${l}</span></div>`).join('');
   CP.rep = { arq: 'Comprovante de adesoes', titulo: 'Comprovante de adesões', eq: (teamName || 'Todas as equipes') + (CP.esp ? ' · ' + CP.esp : ''), lider: CP.team && d.leaders[CP.team] ? d.leaders[CP.team] : '', per, upd: d.atualizado, tabs: [], stats: cpSt };
   // resumo por especialista
   const g = {};
-  C.forEach(({ r, c }) => { const k = r.esp || '—'; const o = g[k] || (g[k] = { esp: k, t: r.t, n: 0, com: 0, ag: 0, ok: 0, desc: 0, rec: 0 }); o.n++; if (c.tem) o.com++; if (c.tem && !c.ok) o.ag++; if (c.ok) o.ok++; o.desc += c.desc; o.rec += c.rec; });
+  C.forEach(({ r, c }) => { const k = r.esp || '—'; const o = g[k] || (g[k] = { esp: k, t: r.t, n: 0, com: 0, ag: 0, ok: 0, desc: 0, ja: 0, rec: 0 }); o.n++; if (c.tem) o.com++; if (c.tem && !c.ok) o.ag++; if (c.ok) o.ok++; o.desc += c.desc; o.ja += c.ja; o.rec += c.rec; });
   const gl = Object.values(g).sort((a, b) => b.n - a.n || a.esp.localeCompare(b.esp));
-  $('cpResS').textContent = 'Por especialista · ' + per + ' · a receber = valor pago (lançado pelo financeiro ou, se não houver, o do comprovante) − desconto da instalação (sem pagamento e com instalação cobrada, o valor fica negativo)';
+  $('cpResS').textContent = 'Por especialista · ' + per + ' · a receber = valor pago (lançado pelo financeiro ou, se não houver, o do comprovante) − desconto da instalação − já pago (sem pagamento e com instalação cobrada, o valor fica negativo)';
   const resCols = o => [nf(o.n), nf(o.com), nf(o.n - o.com), nf(o.ag), nf(o.ok)];
-  $('cpRes').innerHTML = gl.length ? `<table class="vtab"><thead><tr><th>Especialista</th>${todos ? '<th>Equipe</th>' : ''}<th class="r">Adesões</th><th class="r">Comprovante enviado</th><th class="r">Sem comprovante</th><th class="r">Aguardando baixa</th><th class="r">Com baixa</th><th class="r">Desconto instalação</th><th class="r">A receber</th></tr></thead><tbody>${gl.map(o => `<tr>
-      <td>${esc(o.esp)}</td>${todos ? `<td>${esc(d.nomes[o.t] || o.t || '—')}</td>` : ''}${resCols(o).map(v => `<td class="r num">${v}</td>`).join('')}<td class="r num">${o.desc ? '− ' + brl(o.desc) : '—'}</td><td class="r num"><b class="${o.rec < 0 ? 'neg' : ''}">${brl(o.rec)}</b></td></tr>`).join('')}
-      <tr class="tot"><td>Total</td>${todos ? '<td></td>' : ''}${resCols(tot).map(v => `<td class="r num">${v}</td>`).join('')}<td class="r num">${tot.desc ? '− ' + brl(tot.desc) : '—'}</td><td class="r num"><b class="${tot.rec < 0 ? 'neg' : ''}">${brl(tot.rec)}</b></td></tr></tbody></table>` : '<p class="empty">Nenhuma adesão nesta seleção.</p>';
-  CP.rep.tabs.push({ t: 'Resumo por especialista', nota: 'A receber = valor pago (lançado pelo financeiro ou, se não houver, o do comprovante) − desconto da instalação do rastreador (base ' + brl(50) + ', residência ' + brl(100) + ', Região dos Lagos ' + brl(LAGOS_VAL) + ') · baixa = pagamento conferido e validado pelo financeiro', head: ['Especialista'].concat(todos ? ['Equipe'] : [], ['Adesões', 'Comprovante enviado', 'Sem comprovante', 'Aguardando baixa', 'Com baixa', 'Desconto instalação', 'A receber']), r: todos ? [2, 3, 4, 5, 6, 7, 8] : [1, 2, 3, 4, 5, 6, 7],
-    body: gl.map(o => [o.esp].concat(todos ? [d.nomes[o.t] || o.t || '—'] : [], resCols(o), [o.desc ? '− ' + brl(o.desc) : '—', brl(o.rec)])),
-    foot: ['Total'].concat(todos ? [''] : [], resCols(tot), [tot.desc ? '− ' + brl(tot.desc) : '—', brl(tot.rec)]) });
+  $('cpRes').innerHTML = gl.length ? `<table class="vtab"><thead><tr><th>Especialista</th>${todos ? '<th>Equipe</th>' : ''}<th class="r">Adesões</th><th class="r">Comprovante enviado</th><th class="r">Sem comprovante</th><th class="r">Aguardando baixa</th><th class="r">Com baixa</th><th class="r">Desconto instalação</th><th class="r">Já pago</th><th class="r">A receber</th></tr></thead><tbody>${gl.map(o => `<tr>
+      <td>${esc(o.esp)}</td>${todos ? `<td>${esc(d.nomes[o.t] || o.t || '—')}</td>` : ''}${resCols(o).map(v => `<td class="r num">${v}</td>`).join('')}<td class="r num">${o.desc ? '− ' + brl(o.desc) : '—'}</td><td class="r num">${o.ja ? '− ' + brl(o.ja) : '—'}</td><td class="r num"><b class="${o.rec < 0 ? 'neg' : ''}">${brl(o.rec)}</b></td></tr>`).join('')}
+      <tr class="tot"><td>Total</td>${todos ? '<td></td>' : ''}${resCols(tot).map(v => `<td class="r num">${v}</td>`).join('')}<td class="r num">${tot.desc ? '− ' + brl(tot.desc) : '—'}</td><td class="r num">${tot.ja ? '− ' + brl(tot.ja) : '—'}</td><td class="r num"><b class="${tot.rec < 0 ? 'neg' : ''}">${brl(tot.rec)}</b></td></tr></tbody></table>` : '<p class="empty">Nenhuma adesão nesta seleção.</p>';
+  CP.rep.tabs.push({ t: 'Resumo por especialista', nota: 'A receber = valor pago (lançado pelo financeiro ou, se não houver, o do comprovante) − desconto da instalação do rastreador (base ' + brl(50) + ', residência ' + brl(100) + ', Região dos Lagos ' + brl(LAGOS_VAL) + ') − já pago · baixa = pagamento conferido e validado pelo financeiro', head: ['Especialista'].concat(todos ? ['Equipe'] : [], ['Adesões', 'Comprovante enviado', 'Sem comprovante', 'Aguardando baixa', 'Com baixa', 'Desconto instalação', 'Já pago', 'A receber']), r: todos ? [2, 3, 4, 5, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8],
+    body: gl.map(o => [o.esp].concat(todos ? [d.nomes[o.t] || o.t || '—'] : [], resCols(o), [o.desc ? '− ' + brl(o.desc) : '—', o.ja ? '− ' + brl(o.ja) : '—', brl(o.rec)])),
+    foot: ['Total'].concat(todos ? [''] : [], resCols(tot), [tot.desc ? '− ' + brl(tot.desc) : '—', tot.ja ? '− ' + brl(tot.ja) : '—', brl(tot.rec)]) });
   // lista
   const dnum = x => { const m = String(x || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? +(m[3] + m[2] + m[1]) : 0; };
   const COLS = [
@@ -1260,7 +1261,7 @@ async function renderCP() {
     const conf = confere && c.tem ? `<label class="chk"><input type="checkbox" data-ok="${esc(k)}"${c.ok ? ' checked' : ''}${CP.db ? '' : ' disabled'}> Dar baixa (validado)</label>${c.ok && c.mk.okat ? `<small class="sub">${esc(c.mk.okby || '')} · ${new Date(c.mk.okat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small>` : ''}` : c.ok ? `<span class="pill ok">Baixa dada</span>${c.mk.okat ? `<small class="sub">${esc(c.mk.okby || 'Financeiro')} · ${new Date(c.mk.okat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small>` : ''}` : c.tem ? '<span class="pill mid">Aguardando baixa</span>' : '<span class="pill">—</span>';
     const nc = c.isen && c.inst ? '<span class="pill">Não descontada (Inside Sales)</span>' : coord && c.inst ? `<label class="chk"><input type="checkbox" data-nc="${esc(k)}"${c.nc ? ' checked' : ''}${CP.db ? '' : ' disabled'}> Não será cobrada</label>${c.nc ? `<input class="cp-obs" data-obs="${esc(k)}" value="${esc(c.mk.obs || '')}" placeholder="Observação (obrigatória)"${CP.db ? '' : ' disabled'}>` : ''}`
       : c.inst ? (c.nc ? `<span class="pill ok">Não será cobrada</span>${c.mk.obs ? `<small class="sub">${esc(c.mk.obs)}</small>` : ''}` : '<span class="pill">Cobrada</span>') : '<span class="sub">—</span>';
-    const paTxt = c.pa ? `<span class="pill pa">Já pago</span>${c.mk.paat ? `<small class="sub">${esc(c.mk.paby || '')} · ${new Date(c.mk.paat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small>` : ''}` : '<span class="sub">—</span>';
+    const paTxt = c.pa ? `<span class="pill pa">Já pago · ${brl(c.ja)}</span>${c.mk.paat ? `<small class="sub">${esc(c.mk.paby || '')} · ${new Date(c.mk.paat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small>` : ''}` : '<span class="sub">—</span>';
     const rc = c.pa ? 'cpp' : c.ok ? 'okv' : (r.cp && (r.cp.vc === true || r.cp.vc === false)) || c.pg != null ? 'cpc' : c.comp || cpLs(r) ? 'cpe' : '';
     return `<tr${rc ? ' class="' + rc + '"' : ''}>
       ${confere ? `<td class="sel"><input type="checkbox" data-sel="${esc(k)}"${CP.sel.has(k) ? ' checked' : ''} aria-label="Marcar ${esc(r.n || '')}"></td>` : ''}<td>${esc(r.n || '—')}</td><td>${esc(r.esp)}</td>${todos ? `<td>${esc(d.nomes[r.t] || r.t)}</td>` : ''}<td class="nw">${esc(r.pl || r.ch || '—')}${!r.pl && r.ch ? '<small class="sub">chassi</small>' : ''}</td><td class="nw">${esc(r.dc)}</td>
@@ -1271,7 +1272,7 @@ async function renderCP() {
     const linha = ({ r, c }) => [r.n || '—', r.pl || r.ch || '—', r.dc || '—',
       c.inst ? INST_TXT[c.inst] + (r.instd ? ' ' + r.instd.slice(0, 5) : '') + (c.isen ? ' (Inside Sales)' : c.nc ? ' (não cobrada)' : '') : 'Sem instalação',
       c.comp ? (c.vc != null ? brl(c.vc) : 'enviado') + (r.cp.vc === false ? ' (divergente)' : '') : 'Sem comprovante',
-      c.pg != null ? brl(c.pg) : '—', c.desc ? '− ' + brl(c.desc) : '—', brl(c.rec), (c.ok ? 'Baixa dada' : c.tem ? 'Aguardando baixa' : '—') + (c.pa ? ' · já pago' : '')];
+      c.pg != null ? brl(c.pg) : '—', c.desc ? '− ' + brl(c.desc) : '—', c.ja ? '− ' + brl(c.ja) : '—', brl(c.rec), c.ok ? 'Baixa dada' : c.tem ? 'Aguardando baixa' : '—'];
     const tnome = t => d.nomes[t] || t || 'Sem equipe';
     const eqs = [...new Set(L.map(x => x.r.t))].sort((a, b) => tnome(a).localeCompare(tnome(b)));
     eqs.forEach(t => {
@@ -1281,9 +1282,9 @@ async function renderCP() {
       es.forEach(e => {
         const Le = Lt.filter(x => (x.r.esp || '—') === e).sort((a, b) => (a.r.n || '').localeCompare(b.r.n || ''));
         CP.rep.tabs.push({ t: e + ' · ' + nf(Le.length) + (Le.length === 1 ? ' adesão' : ' adesões'), keep: true,
-          head: ['Associado', 'Placa / chassi', 'Contrato', 'Instalação', 'Comprovante', 'Pago', 'Desconto', 'A receber', 'Baixa'], r: [5, 6, 7],
+          head: ['Associado', 'Placa / chassi', 'Contrato', 'Instalação', 'Comprovante', 'Pago', 'Desconto', 'Já pago', 'A receber', 'Baixa'], r: [5, 6, 7, 8],
           body: Le.map(linha), hl: Le.map((x, i) => x.c.ok ? i : -1).filter(i => i >= 0),
-          foot: ['Total do especialista', '', '', '', nf(Le.filter(x => x.c.comp).length) + ' com comprovante', brl(Le.reduce((a, x) => a + (x.c.pg || 0), 0)), '− ' + brl(Le.reduce((a, x) => a + x.c.desc, 0)), brl(Le.reduce((a, x) => a + x.c.rec, 0)), nf(Le.filter(x => x.c.ok).length) + ' validadas'] });
+          foot: ['Total do especialista', '', '', '', nf(Le.filter(x => x.c.comp).length) + ' com comprovante', brl(Le.reduce((a, x) => a + (x.c.pg || 0), 0)), '− ' + brl(Le.reduce((a, x) => a + x.c.desc, 0)), '− ' + brl(Le.reduce((a, x) => a + x.c.ja, 0)), brl(Le.reduce((a, x) => a + x.c.rec, 0)), nf(Le.filter(x => x.c.ok).length) + ' validadas'] });
       });
     }); }
   CP.vis = L.map(x => x.r); $('cpBulk').hidden = !confere || !C.length; cpSelInfo();
