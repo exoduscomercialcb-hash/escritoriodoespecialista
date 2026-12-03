@@ -619,3 +619,34 @@ def test_ligar_cadastro_ao_especialista_no_painel(tmp_path, navegador):
         assert _sem_rolagem_lateral(pg)
         assert not erros, erros
         ctx.close()
+
+
+# ---------------------------------------------------------------- comprovante de adesões: tela cheia e "já pago" (03/12)
+
+def test_comprovantes_em_tela_cheia_e_ja_pago_em_lote(servidor_com_dados, navegador):
+    """A lista de comprovantes usa a largura toda da tela; a coordenação marca várias adesões como "já pago" de uma vez
+    (liderado que adiantou a adesão) e a linha fica preta. Dados inventados."""
+    ctx, pg, erros = _pagina(navegador, 1600)
+    pg.goto(servidor_com_dados + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+    pg.click('#home [data-go="cp"]')
+    largura = pg.evaluate("() => document.querySelector('#cpView').getBoundingClientRect().width")
+    assert largura > 1500, largura  # antes ficava em 1240 px
+    linha = pg.locator("#cpList tr", has=pg.locator('input[data-sel="TST2B01"]'))
+    pg.check('#cpList input[data-selall]')
+    expect(pg.locator("#cpBkPa")).to_be_enabled()
+    pg.click("#cpBkPa")
+    expect(pg.locator("#toast")).to_contain_text("marcada(s) como já paga(s)")
+    expect(linha).to_have_class("cpp")
+    expect(linha.locator(".pill.pa")).to_have_text("Já pago")
+    doc = pg.evaluate("() => fetch('/api/banco/comp/2026-11').then(r => r.json())")["data"]
+    assert doc["TST2B01"]["pa"] is True and doc["TST2B01"]["paby"] == "Coordenação" and doc["TST2B01"]["paat"]
+    # filtro da coluna e retirar
+    pg.select_option('#cpList select[data-cfs="pa"]', "Já pago")
+    expect(pg.locator("#cpList tbody tr.cpp")).to_have_count(1)
+    pg.check('#cpList input[data-selall]')
+    pg.click("#cpBkPaNo")
+    expect(pg.locator("#toast")).to_contain_text('"Já pago" retirado de 1')
+    doc = pg.evaluate("() => fetch('/api/banco/comp/2026-11').then(r => r.json())")["data"]
+    assert doc["TST2B01"]["pa"] is False
+    assert not erros, erros
+    ctx.close()

@@ -227,3 +227,15 @@ def test_botao_so_para_o_administrador(admin, novo_cliente, db):
     assert r["ok"] is False and "GOOGLE_SERVICE_ACCOUNT_JSON" in r["mensagem"]  # app de teste: sem a chave
     assert admin.get("/api/admin/atualizacoes").json()["comprovantes_automatico"] is False
     assert "Ler comprovantes agora" in admin.get("/static/escritorio.html").text
+
+
+def test_ja_pago_chega_ao_pacote_de_quem_ve_sem_o_banco_ao_vivo():
+    """03/12: a marca "já pago" (pa, paby, paat) vai para o mk da adesão, como a baixa; o líder e o especialista veem
+    pelo pacote. Dados inventados."""
+    a = {"m": "2026-11", "pl": "ABC1D23", "n": "Associado Inventado", "dc": "05/11/2026"}
+    marcas = {"2026-11": {"ABC1D23": {"pa": True, "paby": "Coordenação", "paat": "2026-12-03T12:00:00Z", "x": 1}}}
+    assert cp._fix(a, {}, marcas, {}) is True
+    assert a["mk"] == {"pa": True, "paby": "Coordenação", "paat": "2026-12-03T12:00:00Z"}
+    marcas["2026-11"]["ABC1D23"] = {"pa": False, "paby": "", "paat": ""}  # retirado
+    cp._fix(a, {}, marcas, {})
+    assert a["mk"] == {"pa": False}

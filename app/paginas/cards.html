@@ -282,7 +282,7 @@
       <article class="chart-card">
         <h3 id="cpListT">Adesões do mês</h3>
         <p class="chart-src" id="cpListS"></p>
-        <div class="cleg" id="cpLeg"><span><i class="w"></i>Sem comprovante</span><span><i class="y"></i>Comprovante anexado: só confirma que o arquivo chegou (o sistema verifica de hora em hora; quem anexou já vê na hora)</span><span><i class="b">Aa</i>Valor conferido: o sistema leu o comprovante e confirmou o valor (na atualização completa, 2 vezes ao dia, ou quando o coordenador atualiza)</span><span><i class="g">Aa</i>Baixa dada pelo financeiro (validado)</span></div>
+        <div class="cleg" id="cpLeg"><span><i class="w"></i>Sem comprovante</span><span><i class="y"></i>Comprovante anexado: só confirma que o arquivo chegou (o sistema verifica de hora em hora; quem anexou já vê na hora)</span><span><i class="b">Aa</i>Valor conferido: o sistema leu o comprovante e confirmou o valor (na atualização completa, 2 vezes ao dia, ou quando o coordenador atualiza)</span><span><i class="g">Aa</i>Baixa dada pelo financeiro (validado)</span><span><i class="k">Aa</i>Já pago</span></div>
         <p class="legend" id="cpRegra"><b>Valor que entra na soma e no "a receber":</b> o valor do comprovante. Se o valor informado pelo especialista for diferente, vale o valor encontrado no comprovante (conferido na atualização completa).</p>
         <div class="cp-fbar"><span id="cpFInfo"></span><button type="button" class="btn sm" id="cpClrF" hidden>Limpar filtros e classificação</button></div>
         <div class="cp-bulk" id="cpBulk" hidden>
@@ -292,6 +292,8 @@
           <button type="button" class="btn sm" id="cpBkPg" disabled>Lançar como pago</button>
           <button type="button" class="btn sm wa" id="cpBkOk" disabled>Validar selecionadas</button>
           <button type="button" class="btn sm" id="cpBkNo" disabled>Retirar validação</button>
+          <button type="button" class="btn sm pa" id="cpBkPa" disabled>Marcar como já pago</button>
+          <button type="button" class="btn sm" id="cpBkPaNo" disabled>Retirar "já pago"</button>
           <button type="button" class="btn sm" id="cpBkClr" disabled>Limpar seleção</button>
         </div>
         <div class="tscroll" id="cpList"></div>
