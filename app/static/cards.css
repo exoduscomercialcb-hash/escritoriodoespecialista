@@ -414,3 +414,11 @@ html, body { margin: 0; }
 .aviso-dados { max-width: 1208px; margin: 16px auto 0; padding: 10px 14px; border-radius: 10px; background: #FFF4CC; color: #4A3A00; font-size: 14px; position: relative; z-index: 2; }
 @media (max-width: 1240px) { .aviso-dados { margin-left: 16px; margin-right: 16px; } }
 a.pcard { text-decoration: none; }
+
+/* 03/12: comprovante de adesões em tela cheia e "já pago" (linha preta) */
+#app .wrap:has(#cpView:not([hidden])) { max-width: none; }
+.vtab tr.cpp td { background: #111111; color: #ffffff; } .vtab tr.cpp a, .vtab tr.cpp .sub, .vtab tr.cpp .neg { color: #ffffff; }
+.vtab tr.cpp .pill { background: #ffffff; color: #111111; } .vtab tr.cpp .btn { background: #ffffff; color: #142034; }
+.vtab tr.cpp .cp-obs { background: #ffffff; color: #111111; }
+.cleg i.k { background: #111111; color: #fff; border-color: #111111; }
+.btn.pa { background: #111111; color: #ffffff; border-color: #111111; } .btn.pa:disabled { opacity: .45; }

@@ -1139,7 +1139,7 @@ function cpCalc(r) {
   const vc = r.cp && r.cp.v != null && r.cp.v !== '' ? +r.cp.v : null;   // valor informado no comprovante
   const pg = mk.pg != null && mk.pg !== '' ? +mk.pg : null;                // valor lançado como pago pelo financeiro/coordenação
   const v = pg != null ? pg : vc;
-  return { mk, inst, nc, isen, lagos, desc, v, vc, pg, rec: (v || 0) - desc, ok: !!mk.ok, tem: !!r.cp || pg != null, comp: !!r.cp };
+  return { mk, inst, nc, isen, lagos, desc, v, vc, pg, rec: (v || 0) - desc, ok: !!mk.ok, pa: !!mk.pa, tem: !!r.cp || pg != null, comp: !!r.cp };   // pa: já pago (03/12)
 }
 if (location.protocol === 'file:') window.__teste = { cpMark: r => cpMark(r), cpCalc: r => cpCalc(r), cpKey: r => cpKey(r), renderCanc: () => renderCanc(), dynDe: r => dynDe(r), get CP() { return CP; }, get E() { return E; }, get S() { return S; } };   // só nos testes de regressão (arquivo local); no link publicado não existe
 function setupCP() {
@@ -1213,6 +1213,7 @@ async function renderCP() {
     { id: 'desc', h: 'Desconto', r: 1, v: x => x.c.desc ? '− ' + brl(x.c.desc) : 'Sem desconto', s: x => x.c.desc },
     { id: 'rec', h: 'A receber', r: 1, v: x => x.c.rec < 0 ? 'Negativo' : x.c.rec > 0 ? 'Positivo' : 'Zerado', s: x => x.c.rec },
     { id: 'conf', h: 'Baixa do financeiro', v: x => x.c.ok ? 'Baixa dada (validado)' : x.c.tem ? 'Aguardando baixa' : 'Sem comprovante nem pagamento' },
+    { id: 'pa', h: 'Já pago', v: x => x.c.pa ? 'Já pago' : 'Não marcado' },
     { id: 'nc', h: 'Cobrança da instalação', v: x => !x.c.inst ? 'Sem instalação' : x.c.isen ? 'Não descontada (Inside Sales)' : x.c.nc ? 'Não será cobrada' : 'Cobrada' }
   ].filter(Boolean);
   Object.keys(CP.cf).forEach(k => { if (!COLS.some(c => c.id === k) || !CP.cf[k]) delete CP.cf[k]; });
@@ -1259,17 +1260,18 @@ async function renderCP() {
     const conf = confere && c.tem ? `<label class="chk"><input type="checkbox" data-ok="${esc(k)}"${c.ok ? ' checked' : ''}${CP.db ? '' : ' disabled'}> Dar baixa (validado)</label>${c.ok && c.mk.okat ? `<small class="sub">${esc(c.mk.okby || '')} · ${new Date(c.mk.okat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small>` : ''}` : c.ok ? `<span class="pill ok">Baixa dada</span>${c.mk.okat ? `<small class="sub">${esc(c.mk.okby || 'Financeiro')} · ${new Date(c.mk.okat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small>` : ''}` : c.tem ? '<span class="pill mid">Aguardando baixa</span>' : '<span class="pill">—</span>';
     const nc = c.isen && c.inst ? '<span class="pill">Não descontada (Inside Sales)</span>' : coord && c.inst ? `<label class="chk"><input type="checkbox" data-nc="${esc(k)}"${c.nc ? ' checked' : ''}${CP.db ? '' : ' disabled'}> Não será cobrada</label>${c.nc ? `<input class="cp-obs" data-obs="${esc(k)}" value="${esc(c.mk.obs || '')}" placeholder="Observação (obrigatória)"${CP.db ? '' : ' disabled'}>` : ''}`
       : c.inst ? (c.nc ? `<span class="pill ok">Não será cobrada</span>${c.mk.obs ? `<small class="sub">${esc(c.mk.obs)}</small>` : ''}` : '<span class="pill">Cobrada</span>') : '<span class="sub">—</span>';
-    const rc = c.ok ? 'okv' : (r.cp && (r.cp.vc === true || r.cp.vc === false)) || c.pg != null ? 'cpc' : c.comp || cpLs(r) ? 'cpe' : '';
+    const paTxt = c.pa ? `<span class="pill pa">Já pago</span>${c.mk.paat ? `<small class="sub">${esc(c.mk.paby || '')} · ${new Date(c.mk.paat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small>` : ''}` : '<span class="sub">—</span>';
+    const rc = c.pa ? 'cpp' : c.ok ? 'okv' : (r.cp && (r.cp.vc === true || r.cp.vc === false)) || c.pg != null ? 'cpc' : c.comp || cpLs(r) ? 'cpe' : '';
     return `<tr${rc ? ' class="' + rc + '"' : ''}>
       ${confere ? `<td class="sel"><input type="checkbox" data-sel="${esc(k)}"${CP.sel.has(k) ? ' checked' : ''} aria-label="Marcar ${esc(r.n || '')}"></td>` : ''}<td>${esc(r.n || '—')}</td><td>${esc(r.esp)}</td>${todos ? `<td>${esc(d.nomes[r.t] || r.t)}</td>` : ''}<td class="nw">${esc(r.pl || r.ch || '—')}${!r.pl && r.ch ? '<small class="sub">chassi</small>' : ''}</td><td class="nw">${esc(r.dc)}</td>
-      <td>${inst}</td><td>${comp}</td><td>${pago}</td><td class="r num nw">${c.desc ? '− ' + brl(c.desc) : '—'}</td><td class="r num nw"><b class="${c.rec < 0 ? 'neg' : ''}">${brl(c.rec)}</b></td><td>${conf}</td><td>${nc}</td></tr>`; }).join('')}</tbody></table>`;
+      <td>${inst}</td><td>${comp}</td><td>${pago}</td><td class="r num nw">${c.desc ? '− ' + brl(c.desc) : '—'}</td><td class="r num nw"><b class="${c.rec < 0 ? 'neg' : ''}">${brl(c.rec)}</b></td><td>${conf}</td><td>${paTxt}</td><td>${nc}</td></tr>`; }).join('')}</tbody></table>`;
   { const fl = COLS.filter(c => CP.cf[c.id]).map(c => c.h + ': ' + CP.cf[c.id]);
     // PDF: adesões separadas por equipe e, dentro de cada equipe, especialista por especialista
     CP.rep.tabs.push({ sec: 'Adesões do mês (' + nf(L.length) + (L.length !== C.length ? ' de ' + nf(C.length) : '') + ')', nota: 'Separadas por equipe e por especialista · fundo verde = baixa dada pelo financeiro (pagamento validado)' + (fl.length ? ' · filtros da lista: ' + fl.join(' · ') : '') });
     const linha = ({ r, c }) => [r.n || '—', r.pl || r.ch || '—', r.dc || '—',
       c.inst ? INST_TXT[c.inst] + (r.instd ? ' ' + r.instd.slice(0, 5) : '') + (c.isen ? ' (Inside Sales)' : c.nc ? ' (não cobrada)' : '') : 'Sem instalação',
       c.comp ? (c.vc != null ? brl(c.vc) : 'enviado') + (r.cp.vc === false ? ' (divergente)' : '') : 'Sem comprovante',
-      c.pg != null ? brl(c.pg) : '—', c.desc ? '− ' + brl(c.desc) : '—', brl(c.rec), c.ok ? 'Baixa dada' : c.tem ? 'Aguardando baixa' : '—'];
+      c.pg != null ? brl(c.pg) : '—', c.desc ? '− ' + brl(c.desc) : '—', brl(c.rec), (c.ok ? 'Baixa dada' : c.tem ? 'Aguardando baixa' : '—') + (c.pa ? ' · já pago' : '')];
     const tnome = t => d.nomes[t] || t || 'Sem equipe';
     const eqs = [...new Set(L.map(x => x.r.t))].sort((a, b) => tnome(a).localeCompare(tnome(b)));
     eqs.forEach(t => {
@@ -1327,7 +1329,7 @@ function cpSelInfo() {
   const R = cpSelRows(), n = R.length, C = R.map(cpCalc), soma = C.reduce((a, c) => a + (c.v || 0), 0), semv = C.filter(c => c.v == null).length;
   $('cpSelInfo').textContent = n ? n + (n > 1 ? ' adesões marcadas' : ' adesão marcada') + ' · soma dos valores: ' + brl(soma) + (semv ? ' · ' + semv + ' sem valor (o valor pago total informado é dividido entre elas)' : '')
     : 'Marque as adesões na primeira coluna para lançar o pagamento (acumulado) ou validar várias de uma vez.';
-  ['cpBkPg', 'cpBkOk', 'cpBkNo', 'cpBkClr'].forEach(id => $(id).disabled = !n);
+  ['cpBkPg', 'cpBkOk', 'cpBkNo', 'cpBkPa', 'cpBkPaNo', 'cpBkClr'].forEach(id => $(id).disabled = !n);
 }
 $('cpBkClr').addEventListener('click', () => { CP.sel.clear(); renderCP(); });
 $('cpBkPg').addEventListener('click', async () => {
@@ -1360,6 +1362,15 @@ async function cpBulkOk(val) {
   if (!n) { toast('Nenhuma adesão marcada tem comprovante ou pagamento lançado'); return; }
   if (await cpSaveMany(CP.mes, P)) { toast((val ? n + ' validada(s)' : 'Validação retirada de ' + n) + (pul ? ' · ' + pul + ' sem comprovante nem pagamento ficaram de fora' : '')); if (val) CP.sel.clear(), renderCP(); }
 }
+/* 03/12 (Rafael): marcar as adesões que já foram pagas (ex.: liderado que adiantou a adesão): a linha fica preta */
+async function cpBulkPa(val) {
+  const R = cpSelRows(); if (!R.length) return;
+  const at = new Date().toISOString(), who = cpWho(), P = {};
+  R.forEach(r => { P[cpKey(r)] = { pa: val, paby: val ? who : '', paat: val ? at : '' }; });
+  if (await cpSaveMany(CP.mes, P)) { toast(val ? R.length + ' adesão(ões) marcada(s) como já paga(s)' : '"Já pago" retirado de ' + R.length + ' adesão(ões)'); CP.sel.clear(); renderCP(); }
+}
+$('cpBkPa').addEventListener('click', () => cpBulkPa(true));
+$('cpBkPaNo').addEventListener('click', () => cpBulkPa(false));
 $('cpBkOk').addEventListener('click', () => cpBulkOk(true));
 $('cpBkNo').addEventListener('click', () => cpBulkOk(false));
 $('cpList').addEventListener('change', e => {
