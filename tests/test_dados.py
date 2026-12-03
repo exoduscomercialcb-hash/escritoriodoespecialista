@@ -209,3 +209,53 @@ def test_tokens_do_apps_script_recusa_chave_e_formato_errado(admin):
     # importar de novo sem o bloco: os tokens antigos saem junto com o resto
     _importar(admin)
     assert admin.get("/api/dados").json()["gas"] == {"comp": {}, "rt": {}}
+
+
+def test_ligar_cadastro_ao_especialista_quando_o_nome_nao_bate(admin, novo_cliente, db):
+    """03/12: a vendedora interna está no sistema atual com o apelido do Power CRM ("Nalva"); o cadastro tem o nome
+    completo. O administrador liga os dois no painel e ela passa a ver os dados dela (nomes inventados)."""
+    exp = copy.deepcopy(EXPORTACAO)
+    exp["evo"]["e"]["Nalvinha"] = {"esp": "Nalvinha", "vi": {"t": "VI"}, "visao": "da vendedora interna"}
+    exp["especialistas"].append({"nome": "Nalvinha", "sga": [], "eqs": ["EXODUS BENEFÍCIOS"], "rows": []})
+    p = criar_pessoa(db, nome="Joana Nalvinha Inventada Costa", email="joana@exemplo.com.br", tipo="especialista",
+                     equipe="Exodus Benefícios")
+    criar_pessoa(db, nome="Fulano de Tal Inventado", email="fulano@exemplo.com.br", tipo="especialista", equipe="Lua")
+    r = _importar(admin, exp)
+    assert [(x["nome"], x["sugestao"]) for x in r["sem_ligacao"]] == [("Joana Nalvinha Inventada Costa", "")]
+    assert [x["chave"] for x in r["livres"]] == ["CICLANA INVENTADA", "NALVINHA"]  # o Fulano já está ligado pelo nome
+    c = novo_cliente()
+    entrar(c, "joana@exemplo.com.br")
+    assert c.get("/api/dados").json()["pacote"] is None
+
+    r = admin.post("/api/admin/ligar-especialista", json={"pessoa_id": p.id, "especialista": "Nalvinha"}).json()
+    assert r["sem_ligacao"] == [] and r["ligados"] == [{"id": p.id, "nome": "Joana Nalvinha Inventada Costa",
+                                                        "especialista": "Nalvinha"}]
+    assert [x["chave"] for x in r["livres"]] == ["CICLANA INVENTADA"]
+    d = c.get("/api/dados").json()
+    assert d["pacote"]["visao"] == "da vendedora interna" and [s["nome"] for s in d["specs"]] == ["Nalvinha"]
+    # a ligação continua depois de importar de novo
+    _importar(admin, exp)
+    assert c.get("/api/dados").json()["pacote"]["visao"] == "da vendedora interna"
+    # o mesmo especialista não liga em dois cadastros; especialista que não existe; desligar
+    outro = criar_pessoa(db, nome="Outra Inventada", email="outra@exemplo.com.br", tipo="especialista", equipe="Lua")
+    r = admin.post("/api/admin/ligar-especialista", json={"pessoa_id": outro.id, "especialista": "NALVINHA"})
+    assert r.status_code == 400 and "outro cadastro" in r.json()["erro"]
+    r = admin.post("/api/admin/ligar-especialista", json={"pessoa_id": outro.id, "especialista": "Ninguem Inventado"})
+    assert r.status_code == 400 and "não encontrado" in r.json()["erro"]
+    r = admin.post("/api/admin/ligar-especialista", json={"pessoa_id": p.id, "especialista": ""}).json()
+    assert r["ligados"] == [] and c.get("/api/dados").json()["pacote"] is None
+
+
+def test_sugestao_do_especialista():
+    from app.dados import _sugestao
+    livres = ["CICLANA INVENTADA", "NALVA", "BELTRANO SOUZA"]
+    assert _sugestao("Jucinalva Ferreira Inventada Costa", livres) == "NALVA"   # apelido contido no 1º nome
+    assert _sugestao("Beltrano Inventado Souza", livres) == "BELTRANO SOUZA"   # 1º nome e sobrenome
+    assert _sugestao("Pessoa Sem Par", livres) == ""
+
+
+def test_so_o_administrador_liga(novo_cliente, db):
+    criar_pessoa(db, nome="Coordenacao Inventada", email="coord@exemplo.com.br", tipo="coordenacao")
+    c = novo_cliente()
+    entrar(c, "coord@exemplo.com.br")
+    assert c.post("/api/admin/ligar-especialista", json={"pessoa_id": 1, "especialista": ""}).status_code == 403
