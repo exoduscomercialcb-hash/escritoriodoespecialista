@@ -222,3 +222,31 @@ def test_intervalo_entre_chamadas_ao_sga():
     # a espera de teste não passa o relógio: cada chamada reserva a sua vez 0,4 s depois da anterior
     assert len(falso.pedidos) == 3 and len(esperas) == 2
     assert 0.3 < esperas[0] <= 0.4 and abs((esperas[1] - esperas[0]) - 0.4) < 0.05
+
+
+def test_power_crm_insiste_mais_antes_de_desistir(caplog):
+    """03/12: o Power CRM falhava em quase metade das buscas com 3 tentativas. Agora são 6, com esperas crescentes, e o
+    registro diz o motivo de cada falha (sem o corpo da resposta)."""
+    import httpx2
+
+    from app.fontes.powercrm import ClientePowerCRM, PowerCRMErro
+    respostas = iter([httpx2.Response(502, text="dados de associado"), httpx2.Response(500), httpx2.Response(200, text="x"),
+                      httpx2.Response(503), httpx2.Response(200, json={"items": [{"quotationCode": 1}]})])
+    esperas = []
+    cli = ClientePowerCRM("token-inventado", http=httpx2.Client(transport=httpx2.MockTransport(lambda r: next(respostas))),
+                          espera=esperas.append)
+    with caplog.at_level("INFO", logger="escritorio"):
+        assert cli.pagina("2026-11-01", "2026-11-30", 0) == [{"quotationCode": 1}]  # a 5ª tentativa respondeu
+    assert esperas == [10, 20, 40, 60]
+    assert "tentativa 1 de 6 falhou (código 502)" in caplog.text and "resposta sem JSON" in caplog.text
+    assert "dados de associado" not in caplog.text
+    esperas.clear()
+    sempre = ClientePowerCRM("t", http=httpx2.Client(transport=httpx2.MockTransport(lambda r: httpx2.Response(500))),
+                             espera=esperas.append)
+    with pytest.raises(PowerCRMErro, match="depois de 6 tentativas"):
+        sempre.pagina("2026-11-01", "2026-11-30", 0)
+    assert esperas == [10, 20, 40, 60, 90]
+    recusado = ClientePowerCRM("t", http=httpx2.Client(transport=httpx2.MockTransport(lambda r: httpx2.Response(401))),
+                               espera=esperas.append)
+    with pytest.raises(PowerCRMErro, match="recusou o token"):
+        recusado.pagina("2026-11-01", "2026-11-30", 0)  # token recusado: não insiste
