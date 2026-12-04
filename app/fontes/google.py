@@ -132,6 +132,14 @@ class ClienteGoogle:
             raise GoogleErro("o arquivo do Drive é grande demais para mostrar")
         return r.content
 
+    def baixar_com_tipo(self, arquivo_id: str, limite: int = LIMITE_DOWNLOAD) -> tuple[bytes, str]:
+        """O conteúdo e o tipo (Content-Type) do arquivo do Drive. Só leitura."""
+        r = self._pedir(f"{DRIVE}/files/{arquivo_id}", {"alt": "media", "supportsAllDrives": "true"},
+                        "o arquivo do Drive")
+        if len(r.content) > limite:
+            raise GoogleErro("o arquivo do Drive é grande demais")
+        return r.content, (r.headers.get("content-type") or "").split(";")[0].strip().lower()
+
     def planilha(self, planilha_id: str) -> dict:
         return self._get(f"{SHEETS}/{planilha_id}", {"fields": "properties.title,sheets.properties.title"},
                          "a planilha")
