@@ -19,7 +19,9 @@ from cryptography.hazmat.primitives.asymmetric import padding
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DRIVE = "https://www.googleapis.com/drive/v3"
 SHEETS = "https://sheets.googleapis.com/v4/spreadsheets"
-ESCOPOS = "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/spreadsheets.readonly"
+# Drive só leitura. Planilhas: leitura e escrita, mas a conta de serviço só escreve na planilha que foi compartilhada
+# com ela como editora (a da conferência pelo Claude, 06/12); as demais continuam só leitura.
+ESCOPOS = "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/spreadsheets"
 LIMITE_DOWNLOAD = 20 * 1024 * 1024  # 20 MB: um print tem poucas centenas de KB
 
 
@@ -147,6 +149,27 @@ class ClienteGoogle:
     def valores(self, planilha_id: str, intervalo: str) -> list[list]:
         dados = self._get(f"{SHEETS}/{planilha_id}/values/{quote(intervalo, safe='!:')}", None, "a aba da planilha")
         return dados.get("values") or []
+
+    def _enviar(self, metodo: str, url: str, params: dict | None, corpo: dict | None, o_que: str) -> dict:
+        try:
+            r = self.http.request(metodo, url, params=params, json=corpo,
+                                  headers={"Authorization": "Bearer " + self.token()})
+        except httpx2.HTTPError as e:
+            raise GoogleErro(f"o Google não respondeu a {o_que} ({type(e).__name__})") from None
+        if r.status_code == 404:
+            raise GoogleErro(f"{o_que}: não encontrado. Confira se foi compartilhado com {self.email}")
+        if r.status_code == 403:
+            raise GoogleErro(f"{o_que}: sem permissão de edição. Compartilhe como editor com {self.email}")
+        if not r.is_success:
+            raise GoogleErro(f"{o_que}: o Google respondeu com erro (código {r.status_code})")
+        return r.json() if r.content else {}
+
+    def escrever(self, planilha_id: str, aba: str, linhas: list[list]) -> None:
+        """Troca o conteúdo da aba pelas linhas (a 1ª é o título). Só funciona em planilha compartilhada como editora."""
+        intervalo = quote(f"'{aba}'", safe="")
+        self._enviar("POST", f"{SHEETS}/{planilha_id}/values/{intervalo}:clear", None, {}, "a aba da planilha")
+        self._enviar("PUT", f"{SHEETS}/{planilha_id}/values/{quote(chr(39) + aba + chr(39) + '!A1', safe='!')}",
+                     {"valueInputOption": "RAW"}, {"values": linhas}, "a aba da planilha")
 
     def fechar(self) -> None:
         self.http.close()
