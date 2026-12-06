@@ -107,9 +107,23 @@
     const p = eu.pessoa;
     $('hName').textContent = p.nome;
     $('hWho').textContent = [p.tipo_nome, p.equipe ? 'Equipe ' + p.equipe : null].filter(Boolean).join(' · ');
+    if (eu.vendo_como) faixaVerComo(eu.vendo_como);
     if (location.hash !== '#painel' || !eu.painel) { location.replace('/escritorio'); return; }
     carregarAtualizar();
     abrirPainel();
+  }
+
+  function faixaVerComo(vc) {
+    const sair = h('button', { type: 'button', class: 'btn', id: 'verComoSair' }, 'Sair do ver como');
+    sair.addEventListener('click', async () => { sair.disabled = true; try { await api('/api/admin/ver-como/sair', { corpo: {} }); } catch (e) { toast(e.message); } location.reload(); });
+    $('app').prepend(h('div', { class: 'vercomo', id: 'verComo', role: 'status' },
+      h('span', {}, 'Ver como ligado: a página dos cards abre como ' + vc.nome + ' vê. '), h('a', { href: '/escritorio', class: 'btn' }, 'Abrir a página dele'), sair));
+  }
+
+  async function verComo(p, btn) {
+    btn.disabled = true;
+    try { const r = await api('/api/admin/ver-como', { corpo: { pessoa_id: p.id } }); location.assign(r.ir); }
+    catch (e) { toast(e.message); btn.disabled = false; }
   }
 
   async function carregarAtualizar() {
@@ -287,6 +301,7 @@
     if (p.situacao === 'bloqueado') b('Liberar acesso', 'go', el => salvar(el, { ...valores(), situacao: 'ativo' }, 'Acesso liberado.'));
     b('Salvar', '', el => salvar(el, valores(), 'Cadastro salvo.'));
     if (p.situacao !== 'bloqueado' && !eu) b('Bloquear', 'no', el => { if (confirm('Bloquear o acesso de ' + p.nome + '?')) salvar(el, { situacao: 'bloqueado' }, 'Acesso bloqueado.'); });
+    if (p.situacao === 'ativo' && !eu) b('Ver como', '', el => verComo(p, el));
     if (!eu) b('Excluir', 'no', async el => {
       if (!confirm('Excluir o cadastro de ' + p.nome + '? Os acessos registrados dessa pessoa também são apagados. Não dá para desfazer.')) return;
       erro.hidden = true; el.disabled = true;

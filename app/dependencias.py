@@ -24,8 +24,8 @@ def banco(request: Request):
         db.close()
 
 
-def pessoa_logada(request: Request, db: Session = Depends(banco)) -> Pessoa | None:
-    """Confere no banco a cada pedido: quem for bloqueado sai na hora."""
+def pessoa_real(request: Request, db: Session = Depends(banco)) -> Pessoa | None:
+    """Quem entrou de verdade. Confere no banco a cada pedido: quem for bloqueado sai na hora."""
     pid = request.session.get("pid")
     if not pid:
         return None
@@ -36,16 +36,46 @@ def pessoa_logada(request: Request, db: Session = Depends(banco)) -> Pessoa | No
     return p
 
 
+def pessoa_logada(request: Request, db: Session = Depends(banco),
+                  real: Pessoa | None = Depends(pessoa_real)) -> Pessoa | None:
+    """A pessoa de quem a página mostra os dados. No "ver como" (06/12) o administrador vê a página como um liderado:
+    as rotas da página recebem o liderado, e request.state.vendo_como guarda o administrador. Só vale enquanto quem
+    entrou pode abrir o painel e o liderado continua ativo; senão o "ver como" acaba sozinho."""
+    request.state.vendo_como = None
+    como = request.session.get("como")
+    if real is None or not como:
+        return real
+    alvo = db.get(Pessoa, como)
+    if not pode_ver_painel(real, config(request)) or alvo is None or alvo.situacao != "ativo" or alvo.id == real.id:
+        request.session.pop("como", None)
+        return real
+    request.state.vendo_como = real
+    return alvo
+
+
 def exige_pessoa(p: Pessoa | None = Depends(pessoa_logada)) -> Pessoa:
     if p is None:
         raise HTTPException(401, "Entre com o Google para continuar.")
     return p
 
 
-def exige_painel(request: Request, p: Pessoa = Depends(exige_pessoa)) -> Pessoa:
+def exige_painel(request: Request, p: Pessoa | None = Depends(pessoa_real)) -> Pessoa:
+    """O painel olha sempre quem entrou de verdade (no "ver como" o painel continua sendo do administrador)."""
+    if p is None:
+        raise HTTPException(401, "Entre com o Google para continuar.")
     if not pode_ver_painel(p, config(request)):
         raise HTTPException(403, "Só o administrador abre o painel.")
     return p
+
+
+def so_leitura(request: Request, p: Pessoa = Depends(exige_pessoa)) -> None:
+    """No "ver como" a página é só para olhar: nada é gravado em nome do liderado."""
+    if getattr(request.state, "vendo_como", None) is not None:
+        raise HTTPException(403, "Você está vendo a página como outra pessoa: só para olhar, nada é gravado.")
+
+
+def vendo_como(request: Request) -> Pessoa | None:
+    return getattr(request.state, "vendo_como", None)
 
 
 def exige_json(request: Request) -> None:

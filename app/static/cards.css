@@ -431,3 +431,5 @@ a.pcard { text-decoration: none; }
 .rt-item .rt-conf { padding: 0 10px 10px; display: grid; gap: 6px; }
 .rt-item .rt-conf .field { width: 100%; min-width: 0; font-size: 13px; }
 .rt-item .rt-conf-b { display: flex; gap: 6px; flex-wrap: wrap; }
+.vercomo { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center; padding: 10px 16px; background: #1F2A44; color: #fff; font-size: 14px; }
+.vercomo .btn { background: #fff; color: #1F2A44; }

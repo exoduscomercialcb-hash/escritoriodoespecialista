@@ -735,3 +735,46 @@ def test_coordenacao_confere_print_com_a_lista_de_reativacao(tmp_path, navegador
         assert _sem_rolagem_lateral(pg)
         assert not erros, erros
         ctx.close()
+
+
+def test_aviso_de_anexo_vira_vermelho_quando_o_comprovante_nao_chega(servidor_com_tokens, navegador):
+    """06/12: o clique em Anexar só abre a página de envio. O aviso amarelo dizia "Anexado agora" mesmo quando o
+    envio não foi concluído e o comprovante nunca chegou ao Drive (a coordenação não via nada)."""
+    ctx, pg, erros, ao_google = _entrar_com_tokens(navegador, servidor_com_tokens, "especialista.tok@exemplo.com.br")
+    pg.evaluate("localStorage.setItem('cpSent', JSON.stringify({'2026-11|TST2B01': Date.now() - 10 * 60e3}))")
+    pg.click('#home [data-go="cp"]')
+    expect(pg.locator("#cpList .pill.mid")).to_contain_text("se o envio foi concluído, aparece aqui em até 1 hora")
+    expect(pg.locator("#cpList a[data-cpsent]")).to_have_text("Anexar de novo")
+    pg.evaluate("localStorage.setItem('cpSent', JSON.stringify({'2026-11|TST2B01': Date.now() - 3 * 36e5}))")
+    pg.reload()
+    pg.click('#home [data-go="cp"]')
+    expect(pg.locator("#cpList .pill.bad")).to_contain_text("O comprovante não chegou")
+    assert pg.locator("#cpList .pill.mid").count() == 0
+    assert not ao_google and not erros, (ao_google, erros)
+    ctx.close()
+
+
+def test_admin_ve_a_pagina_como_o_especialista(servidor_com_tokens, navegador):
+    """06/12 "ver como": no painel, Cadastros > Editar > Ver como abre os cards como o especialista vê."""
+    ctx, pg, erros = _pagina(navegador)
+    pg.goto(servidor_com_tokens + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+    expect(pg).to_have_url(servidor_com_tokens + "/escritorio")
+    pg.goto(servidor_com_tokens + "/#painel")
+    linha = pg.locator("#cadTabela tr.pessoa", has_text="Especialista Inventado").first
+    linha.locator('[data-acao="editar"]').click()
+    editor = pg.locator(f'[data-editor="{linha.get_attribute("data-pessoa")}"]')
+    editor.get_by_role("button", name="Ver como").click()
+
+    expect(pg).to_have_url(servidor_com_tokens + "/escritorio")
+    expect(pg.locator("#verComo")).to_contain_text("vendo a página como Especialista Inventado")
+    expect(pg.locator("#hName")).to_have_text("Especialista Inventado")
+    assert pg.locator('#home a[data-painel="1"]').count() == 0  # como ele vê: sem o card do painel
+    pg.click('#home [data-go="cp"]')
+    expect(pg.locator("#cpList tbody tr").first).to_be_visible()
+    assert pg.locator("#cpList a[data-cpsent]").count() == 0  # sem anexar em nome dele
+
+    pg.click("#verComoSair")
+    expect(pg.locator("#adminView")).to_be_visible()
+    assert pg.locator("#verComo").count() == 0
+    assert not erros, erros
+    ctx.close()

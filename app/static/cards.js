@@ -1298,13 +1298,19 @@ async function renderCP() {
   } else if (gasOk && E.esp) { if (d.cptok) for (const x of L) toks[x.r.t] = d.cptok; }
   else if (gasOk) for (const x of L) { const k = cpKeyFor(x.r.t); if (k && !toks[x.r.t]) toks[x.r.t] = await tokOf(k); }
   const cpLoc = (() => { try { return JSON.parse(localStorage.getItem('cpSent') || '{}'); } catch (e) { return {}; } })();
-  const cpLs = r => { const t = cpLoc[r.m + '|' + cpKey(r)]; return !!t && Date.now() - t < 3 * 864e5; };
+  // 06/12: o clique em Anexar só abre a página de envio; o comprovante pode não ter chegado (envio não concluído).
+  // Até 2 horas depois do clique: aviso amarelo; depois disso, se não chegou ao Drive: aviso vermelho para anexar de novo.
+  const cpT = r => { const t = cpLoc[r.m + '|' + cpKey(r)]; return t && Date.now() - t < 3 * 864e5 ? t : 0; };
+  const cpLs = r => !!cpT(r);
+  const cpPill = r => { const t = cpT(r); const hm = new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return Date.now() - t < 2 * 36e5 ? '<span class="pill mid">Anexo aberto às ' + hm + ' · se o envio foi concluído, aparece aqui em até 1 hora</span>'
+      : '<span class="pill bad">O comprovante não chegou · anexe de novo e espere a mensagem de envio concluído</span>'; };
   const link = r => RTCFG.gas + '?tipo=comp&k=' + toks[r.t] + '&m=' + r.m + '&pl=' + encodeURIComponent(cpKey(r)) + '&n=' + encodeURIComponent(r.n || '') + '&esp=' + encodeURIComponent(r.esp || '') + '&eq=' + encodeURIComponent(d.nomes[r.t] || r.t || '');
   $('cpList').innerHTML = !C.length ? '<p class="empty">Nenhuma adesão nesta seleção.</p>' : `<table class="vtab cpt"><thead><tr>${confere ? `<th class="sel"><input type="checkbox" data-selall aria-label="Marcar todas as visíveis"${L.length && L.every(x => CP.sel.has(cpKey(x.r))) ? ' checked' : ''}></th>` : ''}${COLS.map(thOf).join('')}</tr></thead><tbody>${!L.length ? `<tr><td colspan="${COLS.length + (confere ? 1 : 0)}" class="empty">Nenhuma adesão com esses filtros.</td></tr>` : ''}${L.map(({ r, c }) => {
     const k = cpKey(r);
     const inst = c.inst ? `<span class="pill ${c.nc ? '' : 'mid'}">${INST_TXT[c.inst]}${r.instd ? ' · ' + esc(r.instd.slice(0, 5)) : ''}</span>${r.instst ? `<small class="sub">${esc(r.instst)}</small>` : ''}` : `<span class="pill">Sem instalação</span>${!r.pl && !r.ch ? '<small class="sub">sem placa no SGA</small>' : ''}`;
     const comp = c.comp ? `<a href="${esc(r.cp.url || '#')}" target="_blank" rel="noopener">Ver comprovante</a><small class="sub">${c.vc != null ? brl(c.vc) + (r.cp.vi != null && Math.abs(+r.cp.vi - c.vc) > 0.009 ? ' (lido no comprovante)' : '') : 'valor não informado'}${r.cp.vi != null && c.vc != null && Math.abs(+r.cp.vi - c.vc) > 0.009 ? ' · informado ' + brl(+r.cp.vi) + ' · divergente: vale o do comprovante' : r.cp.vc === false ? ' · valor divergente' : ''}</small>${gasOk && toks[r.t] && k ? `<a class="btn sm" style="margin-top:6px" href="${esc(link(r))}" target="_blank" rel="noopener">Anexar outro (foto ou PDF)</a>` : ''}`
-      : (gasOk && toks[r.t] && k ? (cpLs(r) ? '<span class="pill mid">Anexado agora · conferência em até 1 hora</span>' : '') + `<a class="btn sm" data-cpsent="${esc(r.m + '|' + k)}" href="${esc(link(r))}" target="_blank" rel="noopener"${cpLs(r) ? ' style="margin-top:6px"' : ''}>${cpLs(r) ? 'Anexar de novo' : 'Anexar comprovante (foto ou PDF)'}</a>` : '<span class="pill bad">Sem comprovante</span>');
+      : (gasOk && toks[r.t] && k ? (cpLs(r) ? cpPill(r) : '') + `<a class="btn sm" data-cpsent="${esc(r.m + '|' + k)}" href="${esc(link(r))}" target="_blank" rel="noopener"${cpLs(r) ? ' style="margin-top:6px"' : ''}>${cpLs(r) ? 'Anexar de novo' : 'Anexar comprovante (foto ou PDF)'}</a>` : '<span class="pill bad">Sem comprovante</span>');
     const pgSub = c.pg != null ? `<small class="sub">${esc(c.mk.pgby || 'Lançado')}${c.mk.pgat ? ' · ' + new Date(c.mk.pgat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : ''}${c.mk.pgl ? ' · ' + esc(c.mk.pgl) : ''}</small>` : '';
     const pago = confere ? `<input class="cp-obs cp-pg num" data-pg="${esc(k)}" inputmode="decimal" value="${c.pg != null ? nfm(c.pg) : ''}" placeholder="${c.vc != null ? nfm(c.vc) : '0,00'}" aria-label="Valor pago"${CP.db ? '' : ' disabled'}>${pgSub}`
       : c.pg != null ? `<span class="pill ok">Pago · ${brl(c.pg)}</span>${pgSub}` : '<span class="sub">—</span>';
@@ -1783,6 +1789,20 @@ $('loginForm').addEventListener('submit', async ev => {
 });
 $('logout').addEventListener('click', () => { location.href = '/auth/sair'; });
 
+// 06/12 "ver como": o administrador vê a página como o liderado vê. Só para olhar (o servidor recusa gravar).
+function verComoFaixa(vc) {
+  const f = document.createElement('div'); f.className = 'vercomo'; f.id = 'verComo'; f.setAttribute('role', 'status');
+  const t = document.createElement('span');
+  t.textContent = 'Você está vendo a página como ' + vc.nome + ' (' + (vc.tipo_nome || vc.tipo) + (vc.equipes && vc.equipes.length ? ' · ' + vc.equipes.join(', ') : '') + '). Só para olhar: nada do que você marcar aqui é gravado.';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.id = 'verComoSair'; b.textContent = 'Sair do ver como';
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await fetch('/api/admin/ver-como/sair', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {}
+    location.assign('/#painel');
+  });
+  f.append(t, b); document.body.prepend(f);
+}
+
 // ---------- Sistema novo (Render): login pelo Google e dados de /api/dados ----------
 (async () => {
   let d;
@@ -1801,6 +1821,7 @@ $('logout').addEventListener('click', () => { location.href = '/auth/sair'; });
   if (!specs.length && !d.perfil.admin) specs = [{ nome: d.perfil.nome || '', equipes: d.perfil.equipes || [], rows: [] }];
   startApp(specs, !!d.perfil.admin, ring);
   if (d.perfil.nome) $('hName').textContent = d.perfil.nome;
+  if (d.vendo_como) verComoFaixa(d.vendo_como);
   if (!d.pacote) {
     const av = document.createElement('p'); av.className = 'aviso-dados';
     av.textContent = d.perfil.admin || d.perfil.fin ? 'Os dados do escritório ainda não foram carregados no sistema novo (Painel do administrador > Atualizações > Dados do sistema atual).' : 'Os seus dados ainda não foram carregados no sistema novo. Fale com a coordenação.';

@@ -242,3 +242,5 @@ form.pa { display: grid; gap: 12px; }
 .lig-row { align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
 .lig-row .lig-nome { min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
 .lig-row select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
+.vercomo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; padding: 10px 16px; background: #1F2A44; color: #fff; font-size: 14px; }
+.vercomo .btn { background: #fff; color: #1F2A44; text-decoration: none; }
