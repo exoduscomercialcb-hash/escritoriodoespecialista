@@ -13,10 +13,12 @@ from sqlalchemy.orm import Session
 
 from . import banco_pagina as bp
 from . import prints
+from .config import TIPOS
 from .dados import ler as ler_pacote
 from .dados import pacote_da_pessoa
 from .db import Pessoa
-from .dependencias import banco, config, exige_json, exige_pessoa, ip_do_cliente, pessoa_logada
+from .dependencias import (banco, config, exige_json, exige_pessoa, ip_do_cliente, pessoa_logada, so_leitura,
+                           vendo_como)
 from .fontes.google import GoogleErro
 from .servicos import (MSG_NAO_LIBERADO, achar_pessoa, concluir_login, lista_de_equipes, pessoa_para_json,
                        pode_ver_painel, primeiro_acesso, registrar_acesso)
@@ -148,6 +150,10 @@ class CorpoAcesso(BaseModel):
 def eu(request: Request, db: Session = Depends(banco), p: Pessoa | None = Depends(pessoa_logada)):
     cfg = config(request)
     if p is not None:
+        real = vendo_como(request)
+        if real is not None:  # "ver como": o menu continua sendo do administrador, com o aviso de quem ele está vendo
+            return {"estado": "ativo", "pessoa": pessoa_para_json(real), "painel": pode_ver_painel(real, cfg),
+                    "vendo_como": _quem(p)}
         return {"estado": "ativo", "pessoa": pessoa_para_json(p), "painel": pode_ver_painel(p, cfg)}
     google = request.session.get("google")
     if not google:
@@ -173,6 +179,8 @@ def api_primeiro_acesso(corpo: CorpoCadastro, request: Request, db: Session = De
 
 @rotas.post("/api/acesso", dependencies=[Depends(exige_json)])
 def acesso(corpo: CorpoAcesso, request: Request, db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa)):
+    if vendo_como(request) is not None:  # o administrador olhando não conta como acesso do liderado
+        return {"ok": True}
     registrar_acesso(db, p, corpo.aba, ip_do_cliente(request))
     return {"ok": True}
 
@@ -184,7 +192,15 @@ def dados(request: Request, db: Session = Depends(banco), p: Pessoa = Depends(ex
     resposta["painel"] = pode_ver_painel(p, config(request))
     resposta["perfil"]["nome"] = p.nome
     resposta["perfil"]["equipes"] = lista_de_equipes(p.equipe)
+    if vendo_como(request) is not None:  # só para olhar: sem os links de anexar comprovante e enviar print
+        resposta["gas"] = {"comp": {}, "rt": {}}
+        resposta["vendo_como"] = _quem(p)
     return resposta
+
+
+def _quem(p: Pessoa) -> dict:
+    return {"id": p.id, "nome": p.nome, "tipo": p.tipo, "tipo_nome": TIPOS.get(p.tipo, p.tipo),
+            "equipes": lista_de_equipes(p.equipe)}
 
 
 # ---------------------------------------------------------------- banco de marcações da página dos cards
@@ -197,7 +213,7 @@ def banco_listar(colecao: str, db: Session = Depends(banco), p: Pessoa = Depends
     return {"docs": docs}
 
 
-@rotas.post("/api/banco/{colecao}", dependencies=[Depends(exige_json)])
+@rotas.post("/api/banco/{colecao}", dependencies=[Depends(exige_json), Depends(so_leitura)])
 async def banco_adicionar(colecao: str, request: Request, db: Session = Depends(banco),
                           p: Pessoa = Depends(exige_pessoa)):
     return {"id": bp.adicionar(db, colecao, await request.json(), p)}
@@ -239,14 +255,14 @@ def print_de_reativacao(drive_id: str, request: Request, db: Session = Depends(b
     return Response(conteudo, media_type=tipo, headers={"Cache-Control": "private, max-age=86400"})
 
 
-@rotas.put("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json)])
+@rotas.put("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json), Depends(so_leitura)])
 async def banco_definir(colecao: str, doc_id: str, request: Request, db: Session = Depends(banco),
                         p: Pessoa = Depends(exige_pessoa)):
     bp.definir(db, colecao, doc_id, await request.json(), p)
     return {"ok": True}
 
 
-@rotas.patch("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json)])
+@rotas.patch("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json), Depends(so_leitura)])
 async def banco_atualizar(colecao: str, doc_id: str, request: Request, db: Session = Depends(banco),
                           p: Pessoa = Depends(exige_pessoa)):
     if not bp.atualizar(db, colecao, doc_id, await request.json(), p):
@@ -254,7 +270,7 @@ async def banco_atualizar(colecao: str, doc_id: str, request: Request, db: Sessi
     return {"ok": True}
 
 
-@rotas.delete("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json)])
+@rotas.delete("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json), Depends(so_leitura)])
 def banco_apagar(colecao: str, doc_id: str, db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa)):
     bp.apagar(db, colecao, doc_id, p)
     return {"ok": True}

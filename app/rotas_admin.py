@@ -57,6 +57,10 @@ class CorpoListaReativacao(BaseModel):
     mes: str      # AAAA-MM
 
 
+class CorpoVerComo(BaseModel):
+    pessoa_id: int
+
+
 class CorpoLigar(BaseModel):
     pessoa_id: int
     especialista: str = ""  # vazio desliga
@@ -267,3 +271,24 @@ def acessos(pessoa_id: int | None = None, equipe: str | None = None, de: str | N
             ate: str | None = None, db: Session = Depends(banco)):
     return relatorio_acessos(db, pessoa_id=pessoa_id, equipe=equipe or None, de=data_do_filtro(de),
                              ate=data_do_filtro(ate))
+
+
+# ---------------------------------------------------------------- "ver como" (06/12)
+
+@rotas_admin.post("/ver-como", dependencies=[Depends(exige_json)])
+def ver_como(corpo: CorpoVerComo, request: Request, db: Session = Depends(banco)):
+    """O administrador abre a página dos cards como um liderado a vê (só para olhar: nada é gravado, sem os links de
+    anexar). Fica até Sair do "ver como" ou sair do escritório."""
+    alvo = db.get(Pessoa, corpo.pessoa_id)
+    if alvo is None or alvo.situacao != "ativo":
+        raise HTTPException(400, "Só dá para ver como uma pessoa com acesso ativo.")
+    if alvo.id == request.session.get("pid"):
+        raise HTTPException(400, "Essa é a sua própria conta.")
+    request.session["como"] = alvo.id
+    return {"ok": True, "nome": alvo.nome, "ir": "/escritorio"}
+
+
+@rotas_admin.post("/ver-como/sair", dependencies=[Depends(exige_json)])
+def sair_do_ver_como(request: Request):
+    request.session.pop("como", None)
+    return {"ok": True}
