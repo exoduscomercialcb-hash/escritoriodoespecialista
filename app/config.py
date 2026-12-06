@@ -111,6 +111,7 @@ class Config:
     gmail_usuario: str = ""  # conta Gmail que envia os e-mails de cancelados (app/avisos.py)
     gmail_senha_app: str = field(default="", repr=False)  # senha de app do Gmail (16 letras; os espaços não contam)
     emails_cancelados: str = "teste"  # desligado | teste (tudo só para gmail_usuario) | ligado (destinatários reais)
+    anthropic_api_key: str = field(default="", repr=False)  # chave da API do Claude: lê o valor dos comprovantes (03/12)
     extras: dict = field(default_factory=dict)
 
     @property
@@ -175,4 +176,5 @@ def carregar(env: dict | None = None) -> Config:
         gmail_usuario=env.get("GMAIL_USUARIO", "").strip(),
         gmail_senha_app=env.get("GMAIL_SENHA_APP", "").strip(),
         emails_cancelados=_modo_emails(env.get("EMAILS_CANCELADOS")),
+        anthropic_api_key=env.get("ANTHROPIC_API_KEY", "").strip(),
     )
