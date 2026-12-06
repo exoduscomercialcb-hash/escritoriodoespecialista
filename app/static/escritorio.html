@@ -114,6 +114,19 @@
             <div id="confResultado" role="status"></div>
           </div>
         </details>
+        <details class="adm-box" id="boxReat" hidden>
+          <summary>Lista de reativação do mês</summary>
+          <div class="box-in">
+            <p class="legend">Envie a planilha <b>Recuperados</b> do SGA do mês (o arquivo .xls que o SGA baixa, ou .xlsx), com as colunas <b>Nome</b>, <b>Placa</b>, <b>Voluntário</b>, <b>Cooperativa</b> e <b>Telefone Celular</b>. Depois a coordenação confere os prints no card <b>Reativação</b>, escolhendo o associado desta lista. Enviar de novo o mesmo mês troca a lista.</p>
+            <form class="row" id="reatForm">
+              <label class="conf-data">Mês da lista<input class="field" id="reatMes" type="month" required></label>
+              <label class="btn">Escolher planilha<input type="file" id="reatArquivo" accept=".xls,.xlsx,.html,.htm" hidden></label>
+              <span class="hint" id="reatNome"></span>
+              <button class="primary" type="submit" id="reatEnviar">Enviar lista</button>
+            </form>
+            <div id="reatResultado" role="status"></div>
+          </div>
+        </details>
         <details class="adm-box" id="boxMeta" hidden>
           <summary>Rastreador não cobrado por meta batida</summary>
           <div class="box-in">

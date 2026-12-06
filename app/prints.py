@@ -210,8 +210,9 @@ def _gravar(db: Session, docs: dict, mudaram: set) -> None:
         db.merge(Documento(colecao="reativ", doc_id=doc_id, dados=texto, atualizado_em=agora(), atualizado_por=None))
 
 
-def atualizar_prints(Sessao, cfg: Config, http=None, *, pessoa_id: int | None = None) -> dict:
-    """Lê os prints do Drive e liga/cria os registros da reativ. `http` só muda nos testes."""
+def atualizar_prints(Sessao, cfg: Config, http=None, *, pessoa_id: int | None = None, claude=None) -> dict:
+    """Lê os prints do Drive e liga/cria os registros da reativ; com ANTHROPIC_API_KEY, o Claude confere os prints
+    "Em análise" com a lista de reativação do mês (app/conferir_prints.py). `http` e `claude` só mudam nos testes."""
     if not _uma_de_cada_vez.acquire(blocking=False):
         return {"ok": False, "mensagem": "Já tem uma leitura dos prints rodando."}
     try:
@@ -232,6 +233,15 @@ def atualizar_prints(Sessao, cfg: Config, http=None, *, pessoa_id: int | None = 
                 if indice != indice_anterior:
                     guardar(db, INDICE, indice, "drive")
                 db.commit()
+                conferencia = None
+                if cfg.anthropic_api_key or claude is not None:
+                    from .conferir_prints import conferir_prints
+                    from .leitura_claude import cliente_claude
+                    try:
+                        conferencia = conferir_prints(Sessao, cliente, claude or cliente_claude(cfg.anthropic_api_key))
+                    except Exception as e:  # noqa: BLE001 - a leitura do Drive já foi gravada
+                        log.warning("Conferência dos prints: erro inesperado (%s)", type(e).__name__)
+                        conferencia = {"erro": type(e).__name__}
             except GoogleErro as e:
                 db.rollback()
                 return concluir(db, a, False, f"Google: {e}. Nada foi gravado.")
@@ -247,6 +257,15 @@ def atualizar_prints(Sessao, cfg: Config, http=None, *, pessoa_id: int | None = 
                      f"ligada(s) ao registro ({n['antigas_novas']} agora); {n['novos']} print(s) novo(s) no registro; "
                      f"{n['ja']} já registrado(s); {n['copiados']} já copiado(s) pelo sistema atual; "
                      f"{n['ignoradas']} sem descrição válida (ignorada(s)).")
+            if conferencia and conferencia.get("erro"):
+                texto += f" Conferência pelo Claude parada por um erro inesperado ({conferencia['erro']})."
+            elif conferencia:
+                texto += (f" Conferência pelo Claude: {conferencia['reativados']} reativado(s), {conferencia['fora']} fora "
+                          f"da lista, {conferencia['sugeridos']} com sugestão para a coordenação, "
+                          f"{conferencia['sem_resposta']} sem resposta, {conferencia['erros']} com erro; "
+                          f"{max(conferencia['pendentes'] - conferencia['reativados'] - conferencia['fora'] - conferencia['sugeridos'] - conferencia['sem_resposta'], 0)} na fila.")
+                if conferencia["chave"]:
+                    texto += f" Atenção: {conferencia['chave']}."
             return concluir(db, a, True, texto)
     finally:
         _uma_de_cada_vez.release()

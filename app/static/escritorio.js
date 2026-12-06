@@ -305,6 +305,7 @@
     $('atuPrints').hidden = EU.pessoa.tipo !== 'admin';
     $('boxConferir').hidden = EU.pessoa.tipo !== 'admin';
     $('boxMeta').hidden = EU.pessoa.tipo !== 'admin';
+    $('boxReat').hidden = EU.pessoa.tipo !== 'admin';
     const pausa = $('atuPausa');
     $('atuPausaBox').hidden = !r.sga_pausado;
     $('atuRetirarPausa').hidden = EU.pessoa.tipo !== 'admin';
@@ -473,6 +474,28 @@
       carregarAtualizacoes();
     } catch (e) { res.replaceChildren(h('p', { class: 'err' }, e.message)); }
     b.disabled = false;
+  });
+
+  /* Lista de reativação do mês (planilha "Recuperados" do SGA): a conferência dos prints usa esta lista (06/12) */
+  const REAT = { arquivo: null };
+  (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); $('reatMes').value = d.toISOString().slice(0, 7); })();
+  $('reatArquivo').addEventListener('change', async ev => {
+    const arq = ev.target.files[0]; ev.target.value = ''; $('reatResultado').replaceChildren();
+    if (!arq) return;
+    const bytes = new Uint8Array(await arq.arrayBuffer()); let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    REAT.arquivo = btoa(bin); $('reatNome').textContent = arq.name;
+  });
+  $('reatForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const res = $('reatResultado');
+    if (!REAT.arquivo) { res.replaceChildren(h('p', { class: 'err' }, 'Escolha a planilha.')); return; }
+    $('reatEnviar').disabled = true; res.replaceChildren(h('p', { class: 'hint' }, 'Enviando…'));
+    try {
+      const r = await api('/api/admin/reativacao/lista', { corpo: { arquivo: REAT.arquivo, mes: $('reatMes').value } });
+      res.replaceChildren(h('p', { class: 'ok-msg' }, 'Lista de ' + r.mes.split('-').reverse().join('/') + ' guardada: ' + r.linhas + ' associado(s) · ' + r.equipes.map(e => (e.t || 'sem equipe') + ' ' + e.n).join(' · ') + '.'));
+    } catch (e) { res.replaceChildren(h('p', { class: 'err' }, e.message)); }
+    $('reatEnviar').disabled = false;
   });
 
   /* Rastreador não cobrado por meta batida (comp/regras): confere a planilha e só grava quando o administrador pede */

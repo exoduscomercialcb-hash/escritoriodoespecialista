@@ -211,6 +211,16 @@ def banco_ler(colecao: str, doc_id: str, db: Session = Depends(banco), p: Pessoa
     return {"exists": dados is not None, "data": dados}
 
 
+@rotas.get("/api/reativacao/listas")
+def listas_de_reativacao(db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa)):
+    """06/12: as listas de reativação (associados recuperados de cada mês), para a conferência dos prints no card.
+    Tem dados pessoais: só a gestão (administrador, coordenação e financeiro)."""
+    if p.tipo not in bp.GESTAO:
+        raise HTTPException(403, "Só a coordenação confere as reativações.")
+    from .reativacao import lista_do_mes, meses_com_lista
+    return {"listas": {m: lista_do_mes(db, m).get("linhas") or [] for m in meses_com_lista(db)}}
+
+
 @rotas.get("/api/print/{drive_id}")
 def print_de_reativacao(drive_id: str, request: Request, db: Session = Depends(banco),
                         p: Pessoa = Depends(exige_pessoa)):

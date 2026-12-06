@@ -886,7 +886,7 @@ async function setupRT() {
   renderRT();
 }
 function rtItems() {
-  if (S.admin || gasNovo()) return Object.values(RT.all).flatMap(d => Object.values(d.p || {}));   // SISTEMA NOVO: ver setupRT
+  if (S.admin || gasNovo()) return Object.entries(RT.all).flatMap(([doc, d]) => Object.entries(d.p || {}).map(([k, x]) => Object.assign({ _doc: doc, _k: k }, x)));   // SISTEMA NOVO: ver setupRT (_doc/_k: onde gravar a conferência)
   return Object.values((RT.mine || {}).p || {});
 }
 async function rtGasLink() {
@@ -931,12 +931,53 @@ function renderRT() {
   $('rtListT').textContent = (S.admin ? 'Prints enviados pelos especialistas' : 'Seus prints enviados') + ' (' + nf(it.length) + ')';
   $('rtListS').textContent = 'A conferência (nome do associado × lista de reativação × boleto do mês seguinte) é feita na atualização pela coordenação.';
   const st = x => x.res ? x.res : 'Em análise';
+  const podeConf = S.admin && !(RING && RING.cad) && !!RT.db;   // 06/12: a coordenação confere cada print com a lista de reativação do mês
+  if (podeConf && RTL.listas === null && !RTL.carregando) rtCarregarListas();
+  if (podeConf && RTL.listas) $('rtDl').innerHTML = Object.entries(RTL.listas).map(([m, L]) => `<datalist id="rtl-${m}">${L.map(r => `<option value="${esc(r.n + ' · ' + r.pl)}">${esc((RTL.nomes[r.t] || r.t || 'sem equipe'))}</option>`).join('')}</datalist>`).join('');
   // SISTEMA NOVO: a imagem vem do Drive por /api/print/<id> (app/prints.py); a que ainda aponta para /_blob/ (assets do sistema atual) não existe aqui
   const semImg = x => gasNovo() && !/^\/api\/print\/[A-Za-z0-9_-]+$/.test(x.url || '');
   $('rtList').innerHTML = it.length ? it.map(x => `<div class="rt-item">${x.rm ? `<div class="rt-rm">Imagem apagada em ${esc(new Date(x.rm).toLocaleDateString('pt-BR'))} (prints com mais de 5 meses). O registro continua valendo.</div>` : semImg(x) ? '<div class="rt-rm">Imagem ainda não copiada para o sistema novo. O registro continua valendo.</div>' : `<a href="${esc(x.url || ('/_blob/' + x.id))}" target="_blank" rel="noopener"><img src="${esc(x.url || ('/_blob/' + x.id))}" alt="Print enviado" loading="lazy"></a>`}
-      <div class="rt-cap"><b>${esc(st(x))}</b>${x.assoc ? `<span>Associado: ${esc(x.assoc)}</span>` : ''}${S.admin ? `<span>${esc(x.esp || '')}</span>` : ''}<span>Lista de ${x.mes ? mlab(x.mes) : '—'} · enviado ${new Date(x.at || 0).toLocaleDateString('pt-BR')}</span></div></div>`).join('')
+      <div class="rt-cap"><b>${esc(st(x))}</b>${x.assoc ? `<span>Associado: ${esc(x.assoc)}</span>` : ''}${S.admin ? `<span>${esc(x.esp || '')}</span>` : ''}<span>Lista de ${x.mes ? mlab(x.mes) : '—'} · enviado ${new Date(x.at || 0).toLocaleDateString('pt-BR')}</span>${x.conf ? `<span>Conferido por ${esc(x.conf)}${x.confat ? ' · ' + esc(new Date(x.confat).toLocaleDateString('pt-BR')) : ''}</span>` : ''}</div>${podeConf ? rtConfHtml(x) : ''}</div>`).join('')
     : '<p class="empty">Nenhum print enviado ainda.</p>';
 }
+/* ---------- 06/12: conferência dos prints com a lista de reativação do mês (planilha "Recuperados" do SGA) ---------- */
+const RTL = { listas: null, carregando: false, nomes: {} };
+async function rtCarregarListas() {
+  RTL.carregando = true;
+  try { const r = await fetch('/api/reativacao/listas', { credentials: 'same-origin' }); RTL.listas = r.ok ? ((await r.json()).listas || {}) : {}; }
+  catch (e) { RTL.listas = {}; }
+  RTL.nomes = (E.data && E.data.nomes) || {};
+  RTL.carregando = false; renderRT();
+}
+function rtEquipeDe(esp) { const sp = S.specs.find(s => norm(s.nome) === norm(esp || '')); return sp && sp.equipes && sp.equipes.length ? sp.equipes[0] : ''; }
+function rtConfHtml(x) {
+  if (!x._doc || !x._k) return '';
+  const at = `data-doc="${esc(x._doc)}" data-k="${esc(x._k)}"`;
+  if (x.res) return `<div class="rt-conf"><button type="button" class="btn sm" data-rtdesf ${at}>Desfazer conferência</button></div>`;
+  const L = (RTL.listas || {})[x.mes];
+  if (!L) return `<div class="rt-conf"><small class="sub">${RTL.listas ? 'Sem a lista de reativação de ' + (x.mes ? mlab(x.mes) : '—') + ': envie no Painel > Atualizações.' : 'Carregando a lista de reativação…'}</small></div>`;
+  const sug = x.sug && x.sug.pl ? x.sug.n + ' · ' + x.sug.pl : '';
+  return `<div class="rt-conf">${sug ? `<small class="sub">Sugestão do Claude${x.nome_print ? ' (no print: ' + esc(x.nome_print) + ')' : ''}: confira e confirme</small>` : ''}<input class="field" list="rtl-${esc(x.mes)}" data-rtq placeholder="Associado da lista (nome ou placa)" aria-label="Associado da lista de reativação" value="${esc(sug)}">
+    <div class="rt-conf-b"><button type="button" class="btn sm wa" data-rtok ${at}>Reativado</button><button type="button" class="btn sm" data-rtno ${at}>Não conta</button></div></div>`;
+}
+async function rtConfSalvar(doc, k, campos, msg) {
+  try { await RT.db.collection('reativ').doc(doc).update({ p: { [k]: campos } }); toast(msg); }
+  catch (e) { toast('Não foi possível salvar a conferência: ' + (e.message || e)); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#rtList [data-rtok], #rtList [data-rtno], #rtList [data-rtdesf]'); if (!b) return;
+  const doc = b.dataset.doc, k = b.dataset.k, x = rtItems().find(i => i._doc === doc && i._k === k); if (!x) return;
+  const quem = (RING && RING.__nome) || 'Coordenação', at = new Date().toISOString();
+  if (b.hasAttribute('data-rtdesf')) { rtConfSalvar(doc, k, { res: '', assoc: '', pl: '', tel: '', t: '', conf: '', confat: '', sug: null }, 'Conferência desfeita'); return; }
+  if (b.hasAttribute('data-rtno')) { rtConfSalvar(doc, k, { res: 'Não conta', assoc: '', pl: '', tel: '', t: '', conf: quem, confat: at, sug: null }, 'Marcado: não conta'); return; }
+  const q = b.closest('.rt-conf').querySelector('[data-rtq]').value.trim(), L = (RTL.listas || {})[x.mes] || [];
+  const pl = q.split(' · ').pop().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const r = L.find(l => l.pl === pl) || L.filter(l => norm(l.n) === norm(q))[0];
+  if (!r) { toast('Escolha o associado na lista (comece a digitar o nome ou a placa).'); return; }
+  const te = rtEquipeDe(x.esp);
+  if (te && r.t && norm(te) !== norm(r.t)) { toast('Associado de outra equipe (' + (RTL.nomes[r.t] || r.t) + '): pela regra, não conta para ' + (RTL.nomes[te] || te) + '.'); return; }
+  rtConfSalvar(doc, k, { res: 'Reativado', assoc: r.n, pl: r.pl, tel: r.tel || '', t: r.t || te || '', conf: quem, confat: at, sug: null }, 'Reativação confirmada: entra na próxima busca, que confere o boleto seguinte');
+});
 async function rtShrink(file) {
   try {
     const bmp = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
