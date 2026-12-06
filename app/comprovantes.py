@@ -312,9 +312,9 @@ def motivo_para_nao_ler(db: Session, cfg: Config) -> str | None:
     return None
 
 
-def atualizar_comprovantes(Sessao, cfg: Config, http=None, *, pessoa_id: int | None = None, claude=None) -> dict:
-    """Lê os comprovantes do Drive, o valor dos novos pelo Claude (com ANTHROPIC_API_KEY), guarda o registro e aplica
-    nos pacotes. `http` e `claude` só mudam nos testes."""
+def atualizar_comprovantes(Sessao, cfg: Config, http=None, *, pessoa_id: int | None = None) -> dict:
+    """Lê os comprovantes do Drive, troca a fila e o resultado da conferência pelo Claude (PLANILHA_CONFERENCIA),
+    guarda o registro e aplica nos pacotes. `http` só muda nos testes."""
     if not _uma_de_cada_vez.acquire(blocking=False):
         return {"ok": False, "mensagem": "Já tem uma leitura dos comprovantes rodando."}
     try:
@@ -327,12 +327,15 @@ def atualizar_comprovantes(Sessao, cfg: Config, http=None, *, pessoa_id: int | N
             try:
                 cliente = ClienteGoogle(cfg.google_service_account_json, http=http)
                 itens = ler_do_drive(cliente, cfg.drive_pasta_comprovantes)
-                leitura = None
-                if cfg.anthropic_api_key or claude is not None:
-                    from .leitura_claude import cliente_claude, ler_valores
-                    db.commit()  # nenhuma transação aberta enquanto o Drive e o Claude respondem
-                    leitura = ler_valores(Sessao, cliente, claude or cliente_claude(cfg.anthropic_api_key), itens,
-                                          COMP_DESDE)
+                conferencia = None
+                if cfg.planilha_conferencia:  # 06/12: conferência pelo Claude da conversa (app/conferencia.py)
+                    from .conferencia import erro_texto, sincronizar_comprovantes
+                    db.commit()  # nenhuma transação aberta enquanto o Google responde
+                    try:
+                        conferencia = sincronizar_comprovantes(Sessao, cliente, cfg.planilha_conferencia, itens,
+                                                               COMP_DESDE)
+                    except GoogleErro as e:
+                        conferencia = {"erro": erro_texto(e)}
                 registro = montar_registro(db, itens)
                 if trava_ativa(db, TRAVA_BUSCA) is not None:  # a busca começou durante a leitura: ela grava por cima
                     db.rollback()
@@ -357,13 +360,9 @@ def atualizar_comprovantes(Sessao, cfg: Config, http=None, *, pessoa_id: int | N
             texto = (f"Comprovantes do Drive: {len(itens)} lido(s); registro com {len(registro)} item(ns)"
                      f"{' (atualizado)' if mudou_registro else ' (sem mudança)'}; "
                      f"{mudaram} adesão(ões) mudaram nos cards.")
-            if leitura is not None:
-                texto += (f" Valor lido pelo Claude: {leitura['lidos']} comprovante(s) ({leitura['divergentes']} com "
-                          f"valor diferente do informado), {leitura['ilegiveis']} ilegível(is) para a coordenação, "
-                          f"{leitura['erros']} com erro; {max(leitura['pendentes'] - leitura['lidos'] - leitura['ilegiveis'], 0)} "
-                          f"na fila.")
-                if leitura["chave"]:
-                    texto += f" Atenção: {leitura['chave']}."
+            if conferencia is not None:
+                from .conferencia import texto as texto_conferencia
+                texto += conferencia["erro"] if "erro" in conferencia else texto_conferencia(conferencia, "comprovantes")
             return concluir(db, a, True, texto)
     finally:
         _uma_de_cada_vez.release()
