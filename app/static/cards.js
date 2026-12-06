@@ -1105,6 +1105,15 @@ async function setupMotivos(rows) {
 }
 const motivoDe = r => r._mot || (MOTV ? 'Sem motivo registrado no SGA' : '—');
 /* ---------- Comprovante de adesões (a partir de out/26) ---------- */
+/* 06/12: comprovantes que não acharam adesão nenhuma (placa/chassi fora das adesões do SGA): a gestão vê a lista no card */
+let COMP_ORFAOS = [];
+function renderCpOrfaos(confere) {
+  const el = $('cpOrfaos'); if (!el) return;
+  const L = confere ? COMP_ORFAOS : [];
+  el.hidden = !L.length; if (!L.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<h3>Comprovantes que não acharam a adesão (${nf(L.length)})</h3><p class="legend">A placa ou o chassi informado no envio não está nas adesões do SGA a partir de out/26: placa digitada diferente, ou adesão ainda não cadastrada no SGA. Confira e, se for o caso, peça para anexar de novo pela adesão certa.</p>
+    <div class="tscroll"><table class="vtab"><thead><tr><th>Placa / chassi</th><th>Mês informado</th><th>Equipe</th><th>Especialista</th><th class="r">Valor informado</th><th>Enviado</th><th></th></tr></thead><tbody>${L.map(c => `<tr><td class="nw">${esc(c.pl || c.ch || '—')}</td><td class="nw">${c.mes ? esc(mlab(c.mes)) : '—'}</td><td>${esc(c.eq || '—')}</td><td>${esc(c.esp || '—')}</td><td class="r num nw">${c.vi != null ? brl(+c.vi) : '—'}</td><td class="nw">${c.enviado ? esc(new Date(c.enviado).toLocaleDateString('pt-BR')) : '—'}</td><td>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">Ver comprovante</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+}
 const CP = { team: '', esp: '', mes: '', f: 'all', marks: {}, db: null, live: false, role: '', sel: new Set(), vis: [], cf: {}, sort: { c: '', d: 1 } };
 const pnum = x => { let t = String(x == null ? '' : x).replace(/[^\d,.-]/g, ''); if (!t) return null; if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = Math.round(parseFloat(t) * 100) / 100; return isFinite(n) ? n : null; };
 const nfm = v => v == null ? '' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1287,7 +1296,7 @@ async function renderCP() {
           foot: ['Total do especialista', '', '', '', nf(Le.filter(x => x.c.comp).length) + ' com comprovante', brl(Le.reduce((a, x) => a + (x.c.pg || 0), 0)), '− ' + brl(Le.reduce((a, x) => a + x.c.desc, 0)), '− ' + brl(Le.reduce((a, x) => a + x.c.ja, 0)), brl(Le.reduce((a, x) => a + x.c.rec, 0)), nf(Le.filter(x => x.c.ok).length) + ' validadas'] });
       });
     }); }
-  CP.vis = L.map(x => x.r); $('cpBulk').hidden = !confere || !C.length; cpSelInfo();
+  CP.vis = L.map(x => x.r); $('cpBulk').hidden = !confere || !C.length; cpSelInfo(); renderCpOrfaos(confere);
   $('cpUpd').textContent = 'Dados atualizados em ' + new Date(d.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '. Adesões e instalações: direto do SGA. Comprovantes: pasta "Comprovantes de adesões" no Google Drive.';
 }
 /* 12/11: só diz "salvo" depois que o banco confirma; nunca regrava o documento inteiro (isso apagava marcações de outra pessoa) */
@@ -1743,6 +1752,7 @@ $('logout').addEventListener('click', () => { location.href = '/auth/sair'; });
   } catch (e) { $('carregando').textContent = 'Não foi possível carregar o escritório. Aperte F5 para tentar de novo.'; return; }
   $('carregando').hidden = true;
   PAINEL = !!d.painel;
+  COMP_ORFAOS = Array.isArray(d.comp_orfaos) ? d.comp_orfaos : [];
   // SISTEMA NOVO: __gas = tokens dos links do Apps Script (só os da pessoa); __nome = nome do cadastro (o líder começa nele no envio de prints)
   const ring = { __novo: true, __pacote: d.pacote, __gas: d.gas || { comp: {}, rt: {} }, __nome: d.perfil.nome || '', admin: !!d.perfil.admin, fin: !!d.perfil.fin, cad: !!d.perfil.cad, ids: [], keys: [] };
   let specs = d.specs.map(s => ({ nome: s.nome, equipes: s.equipes || [], rows: s.rows || [] }));

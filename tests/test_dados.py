@@ -259,3 +259,15 @@ def test_so_o_administrador_liga(novo_cliente, db):
     c = novo_cliente()
     entrar(c, "coord@exemplo.com.br")
     assert c.post("/api/admin/ligar-especialista", json={"pessoa_id": 1, "especialista": ""}).status_code == 403
+
+
+def test_comprovantes_sem_adesao_so_para_a_gestao(admin, novo_cliente, db):
+    from app.dados import guardar
+    guardar(db, "comp_orfaos", [{"mes": "2026-11", "pl": "SEM0A00", "esp": "Especialista Inventado"}], "drive")
+    db.commit()
+    _importar(admin)
+    assert admin.get("/api/dados").json()["comp_orfaos"][0]["pl"] == "SEM0A00"
+    criar_pessoa(db, nome="Fulano de Tal Inventado", email="fulano@exemplo.com.br", tipo="especialista", equipe="Lua")
+    c = novo_cliente()
+    entrar(c, "fulano@exemplo.com.br")
+    assert c.get("/api/dados").json()["comp_orfaos"] == []
