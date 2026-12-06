@@ -15,6 +15,7 @@ from .busca.conferir import conferir_veiculo
 from .comprovantes import atualizar_comprovantes
 from .prints import atualizar_prints
 from .meta_batida import aplicar_meta_batida
+from .reativacao import guardar_lista
 from .cadastro import MODELO_PLANILHA, criar_pre_cadastro, importar_planilha, planilha_de_cadastros
 from .config import EQUIPES, SITUACOES, TIPOS
 from .dados import importar_sistema_atual, ligar_especialista, resumo_da_importacao
@@ -49,6 +50,11 @@ class CorpoPessoaNova(BaseModel):
 
 class CorpoPlanilha(BaseModel):
     texto: str
+
+
+class CorpoListaReativacao(BaseModel):
+    arquivo: str  # a planilha em base64
+    mes: str      # AAAA-MM
 
 
 class CorpoLigar(BaseModel):
@@ -155,6 +161,19 @@ async def importar_do_sistema_atual(request: Request, db: Session = Depends(banc
     except ValueError:
         raise HTTPException(400, "O arquivo não é um JSON válido.") from None
     return importar_sistema_atual(db, exp)
+
+
+@rotas_admin.post("/reativacao/lista", dependencies=[Depends(exige_json)])
+def lista_de_reativacao(corpo: CorpoListaReativacao, db: Session = Depends(banco),
+                        quem: Pessoa = Depends(exige_painel)):
+    """A lista de reativação do mês (planilha "Recuperados" do SGA). Só o administrador envia."""
+    if quem.tipo != "admin":
+        raise HTTPException(403, "Só o administrador envia a lista de reativação.")
+    try:
+        conteudo = base64.b64decode(corpo.arquivo, validate=True)
+    except ValueError:
+        raise HTTPException(400, "Arquivo inválido.") from None
+    return guardar_lista(db, corpo.mes, conteudo, quem)
 
 
 @rotas_admin.post("/ligar-especialista", dependencies=[Depends(exige_json)])

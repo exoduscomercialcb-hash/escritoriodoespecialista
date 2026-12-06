@@ -21,6 +21,7 @@ from .. import banco_pagina as bp
 from ..atualizacoes import (HORARIOS_SGA, TRAVA_SGA, concluir, iniciar, proximo_horario_sga, trava_ativa, travar)
 from ..config import FUSO, Config
 from ..dados import N, chaves, guardar, ler
+from ..reativacao import confirmadas, juntar_no_reat
 from ..db import Atualizacao, Pacote, Trava
 from ..fontes.powercrm import ClientePowerCRM, PowerCRMErro
 from ..fontes.sga import ClienteSGA, SGABloqueado, SGAErro
@@ -91,7 +92,8 @@ def montar_entrada(db: Session, *, sga, powercrm, http_bi, momento: datetime | N
     especialistas = [e for e in especialistas if isinstance(e, dict) and e.get("nome")]
     return Entrada(
         agora=(momento or agora()).astimezone(FUSO),
-        old=ler(db, "all"),
+        # 06/12: as reativações confirmadas nos prints (card Reativação) entram na lista que a busca confere no SGA
+        old=juntar_no_reat(ler(db, "all"), confirmadas(db)),
         especialistas=especialistas,
         listas={e["nome"]: ler(db, "rm:" + N(e["nome"])) or [] for e in especialistas},
         comp_marks={d["id"]: d["data"] for d in bp.listar(db, "comp")},

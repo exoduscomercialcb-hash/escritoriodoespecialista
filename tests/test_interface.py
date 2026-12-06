@@ -684,3 +684,54 @@ def test_card_mostra_comprovantes_que_nao_acharam_a_adesao(tmp_path, navegador):
         assert _sem_rolagem_lateral(pg)
         assert not erros, erros
         ctx.close()
+
+
+# ---------------------------------------------------------------- Reativação: conferência dos prints com a lista do mês
+
+def test_coordenacao_confere_print_com_a_lista_de_reativacao(tmp_path, navegador):
+    """06/12: no card Reativação, a coordenação escolhe o associado da lista do mês e confirma; associado de outra
+    equipe não conta. Dados inventados."""
+    def preparar(s):
+        guardar(s, "all", PACOTE_ALL, "importacao")
+        guardar(s, "rtcfg", {"meses": [], "prazos": {}, "comp": True, "gas": GAS_INVENTADO}, "importacao")
+        guardar(s, "esp:LIDER INVENTADO", {"id": None, "nome": "Lider Inventado", "sga": [], "eqs": ["LUA"]},
+                "importacao")
+        guardar(s, "rm:LIDER INVENTADO", [], "importacao")
+        guardar(s, "rt_lista:2026-10", {"mes": "2026-10", "linhas": [
+            {"n": "ASSOCIADO INVENTADO UM", "pl": "TST1A23", "vol": "", "coop": "LUA", "t": "LUA", "tel": "(21)9"},
+            {"n": "ASSOCIADO INVENTADO DOIS", "pl": "TST2B34", "vol": "", "coop": "RECREIO", "t": "RECREIO",
+             "tel": ""}]}, "painel")
+        s.add(Documento(colecao="reativ", doc_id="drive-2026-10", dados=json.dumps({"p": {
+            "dprint1": {"id": "print1", "drive": "print1", "url": "", "esp": "Lider Inventado", "mes": "2026-10",
+                        "at": 1764000000000},
+            "dprint2": {"id": "print2", "drive": "print2", "url": "", "esp": "Lider Inventado", "mes": "2026-10",
+                        "at": 1764000000001}}})))
+        s.commit()
+
+    with _subir_servidor(tmp_path / "teste.db", preparar) as url:
+        ctx, pg, erros = _pagina(navegador, 390)
+        pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+        pg.click('#home [data-go="rt"]')
+        itens = pg.locator("#rtList .rt-item")
+        expect(itens).to_have_count(2)
+        expect(pg.locator("#rtList [data-rtq]")).to_have_count(2)
+        # outra equipe: não conta
+        itens.nth(0).locator("[data-rtq]").fill("ASSOCIADO INVENTADO DOIS · TST2B34")
+        itens.nth(0).locator("[data-rtok]").click()
+        expect(pg.locator("#toast")).to_contain_text("Associado de outra equipe")
+        # da equipe: confirma
+        itens.nth(0).locator("[data-rtq]").fill("ASSOCIADO INVENTADO UM · TST1A23")
+        itens.nth(0).locator("[data-rtok]").click()
+        expect(pg.locator("#toast")).to_contain_text("Reativação confirmada")
+        expect(pg.locator("#rtList .rt-item", has_text="Associado: ASSOCIADO INVENTADO UM")).to_have_count(1)
+        doc = pg.evaluate("() => fetch('/api/banco/reativ/drive-2026-10').then(r => r.json())")["data"]["p"]
+        conf = [r for r in doc.values() if r.get("res")]
+        assert len(conf) == 1 and conf[0]["res"] == "Reativado" and conf[0]["pl"] == "TST1A23" and conf[0]["t"] == "LUA"
+        assert conf[0]["conf"] == "Admin Teste"
+        # desfazer volta para "Em análise"
+        pg.locator("#rtList [data-rtdesf]").click()
+        expect(pg.locator("#toast")).to_contain_text("Conferência desfeita")
+        expect(pg.locator("#rtList [data-rtq]")).to_have_count(2)
+        assert _sem_rolagem_lateral(pg)
+        assert not erros, erros
+        ctx.close()

@@ -426,3 +426,8 @@ a.pcard { text-decoration: none; }
 
 /* 06/12: comprovantes que não acharam a adesão */
 .cp-orf { border-left: 4px solid var(--warn); } .cp-orf h3 { color: var(--warn); }
+
+/* 06/12: conferência dos prints de reativação */
+.rt-item .rt-conf { padding: 0 10px 10px; display: grid; gap: 6px; }
+.rt-item .rt-conf .field { width: 100%; min-width: 0; font-size: 13px; }
+.rt-item .rt-conf-b { display: flex; gap: 6px; flex-wrap: wrap; }
