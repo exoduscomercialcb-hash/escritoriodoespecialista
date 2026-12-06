@@ -106,12 +106,12 @@ class Config:
     drive_pasta_comprovantes: str = ""  # ids do Drive e da planilha: ficam no Render, não no repositório (público)
     drive_pasta_reativacao: str = ""
     planilha_inside_sales: str = ""
+    planilha_conferencia: str = ""  # ponte com a conferência pelo Claude (fila e resultado); o id fica só no Render
     testar_na_partida: bool = False  # testa SGA e Power CRM quando o servidor liga (só no Render)
     busca_automatica: bool = False  # busca completa diária às 06:00 e às 16:00 (só no Render; BUSCA_AUTOMATICA=0 desliga)
     gmail_usuario: str = ""  # conta Gmail que envia os e-mails de cancelados (app/avisos.py)
     gmail_senha_app: str = field(default="", repr=False)  # senha de app do Gmail (16 letras; os espaços não contam)
     emails_cancelados: str = "teste"  # desligado | teste (tudo só para gmail_usuario) | ligado (destinatários reais)
-    anthropic_api_key: str = field(default="", repr=False)  # chave da API do Claude: lê o valor dos comprovantes (03/12)
     extras: dict = field(default_factory=dict)
 
     @property
@@ -170,11 +170,11 @@ def carregar(env: dict | None = None) -> Config:
         drive_pasta_comprovantes=env.get("DRIVE_PASTA_COMPROVANTES", "").strip(),
         drive_pasta_reativacao=env.get("DRIVE_PASTA_REATIVACAO", "").strip(),
         planilha_inside_sales=env.get("PLANILHA_INSIDE_SALES", "").strip(),
+        planilha_conferencia=env.get("PLANILHA_CONFERENCIA", "").strip(),
         testar_na_partida=em_producao,
         busca_automatica=em_producao and (env.get("BUSCA_AUTOMATICA") or "1").strip().lower() not in {
             "0", "nao", "não", "false", "off"},
         gmail_usuario=env.get("GMAIL_USUARIO", "").strip(),
         gmail_senha_app=env.get("GMAIL_SENHA_APP", "").strip(),
         emails_cancelados=_modo_emails(env.get("EMAILS_CANCELADOS")),
-        anthropic_api_key=env.get("ANTHROPIC_API_KEY", "").strip(),
     )
