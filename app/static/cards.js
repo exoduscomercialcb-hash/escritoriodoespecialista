@@ -956,7 +956,8 @@ function rtConfHtml(x) {
   if (x.res) return `<div class="rt-conf"><button type="button" class="btn sm" data-rtdesf ${at}>Desfazer conferência</button></div>`;
   const L = (RTL.listas || {})[x.mes];
   if (!L) return `<div class="rt-conf"><small class="sub">${RTL.listas ? 'Sem a lista de reativação de ' + (x.mes ? mlab(x.mes) : '—') + ': envie no Painel > Atualizações.' : 'Carregando a lista de reativação…'}</small></div>`;
-  return `<div class="rt-conf"><input class="field" list="rtl-${esc(x.mes)}" data-rtq placeholder="Associado da lista (nome ou placa)" aria-label="Associado da lista de reativação">
+  const sug = x.sug && x.sug.pl ? x.sug.n + ' · ' + x.sug.pl : '';
+  return `<div class="rt-conf">${sug ? `<small class="sub">Sugestão do Claude${x.nome_print ? ' (no print: ' + esc(x.nome_print) + ')' : ''}: confira e confirme</small>` : ''}<input class="field" list="rtl-${esc(x.mes)}" data-rtq placeholder="Associado da lista (nome ou placa)" aria-label="Associado da lista de reativação" value="${esc(sug)}">
     <div class="rt-conf-b"><button type="button" class="btn sm wa" data-rtok ${at}>Reativado</button><button type="button" class="btn sm" data-rtno ${at}>Não conta</button></div></div>`;
 }
 async function rtConfSalvar(doc, k, campos, msg) {
@@ -967,15 +968,15 @@ document.addEventListener('click', e => {
   const b = e.target.closest('#rtList [data-rtok], #rtList [data-rtno], #rtList [data-rtdesf]'); if (!b) return;
   const doc = b.dataset.doc, k = b.dataset.k, x = rtItems().find(i => i._doc === doc && i._k === k); if (!x) return;
   const quem = (RING && RING.__nome) || 'Coordenação', at = new Date().toISOString();
-  if (b.hasAttribute('data-rtdesf')) { rtConfSalvar(doc, k, { res: '', assoc: '', pl: '', tel: '', t: '', conf: '', confat: '' }, 'Conferência desfeita'); return; }
-  if (b.hasAttribute('data-rtno')) { rtConfSalvar(doc, k, { res: 'Não conta', assoc: '', pl: '', tel: '', t: '', conf: quem, confat: at }, 'Marcado: não conta'); return; }
+  if (b.hasAttribute('data-rtdesf')) { rtConfSalvar(doc, k, { res: '', assoc: '', pl: '', tel: '', t: '', conf: '', confat: '', sug: null }, 'Conferência desfeita'); return; }
+  if (b.hasAttribute('data-rtno')) { rtConfSalvar(doc, k, { res: 'Não conta', assoc: '', pl: '', tel: '', t: '', conf: quem, confat: at, sug: null }, 'Marcado: não conta'); return; }
   const q = b.closest('.rt-conf').querySelector('[data-rtq]').value.trim(), L = (RTL.listas || {})[x.mes] || [];
   const pl = q.split(' · ').pop().toUpperCase().replace(/[^A-Z0-9]/g, '');
   const r = L.find(l => l.pl === pl) || L.filter(l => norm(l.n) === norm(q))[0];
   if (!r) { toast('Escolha o associado na lista (comece a digitar o nome ou a placa).'); return; }
   const te = rtEquipeDe(x.esp);
   if (te && r.t && norm(te) !== norm(r.t)) { toast('Associado de outra equipe (' + (RTL.nomes[r.t] || r.t) + '): pela regra, não conta para ' + (RTL.nomes[te] || te) + '.'); return; }
-  rtConfSalvar(doc, k, { res: 'Reativado', assoc: r.n, pl: r.pl, tel: r.tel || '', t: r.t || te || '', conf: quem, confat: at }, 'Reativação confirmada: entra na próxima busca, que confere o boleto seguinte');
+  rtConfSalvar(doc, k, { res: 'Reativado', assoc: r.n, pl: r.pl, tel: r.tel || '', t: r.t || te || '', conf: quem, confat: at, sug: null }, 'Reativação confirmada: entra na próxima busca, que confere o boleto seguinte');
 });
 async function rtShrink(file) {
   try {
