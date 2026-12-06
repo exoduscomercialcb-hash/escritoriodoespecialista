@@ -235,12 +235,53 @@ def _fix(a_: dict, cmp: dict, marcas: dict, regras: dict) -> bool:
     return json.dumps([a_.get("cp"), a_.get("mk")], sort_keys=True) != antes
 
 
+ORFAOS = "comp_orfaos"  # comprovantes que não acharam adesão nenhuma (a coordenação vê no card)
+
+
+def _mes_num(m: str) -> int:
+    try:
+        ano, mes = m.split("-")
+        return int(ano) * 12 + int(mes)
+    except (ValueError, AttributeError):
+        return 0
+
+
+def _ligar_pela_placa(cmp: dict, ades: list) -> tuple[dict, list]:
+    """06/12: comprovante cujo mês não tem adesão daquela placa/chassi (ex.: a vendedora interna anexou na lista de
+    dezembro uma adesão que no SGA é de novembro) liga pela placa à adesão sem comprovante do mês mais próximo.
+    Devolve ({"<mês>|<placa>": comprovante} para essas adesões, comprovantes que não acharam adesão nenhuma)."""
+    meses_por_ck: dict[str, set] = {}
+    for a in ades:
+        if not isinstance(a, dict) or str(a.get("m") or "") < COMP_DESDE:
+            continue
+        ck = pl_(a.get("pl")) or pl_(a.get("ch"))
+        if ck:
+            meses_por_ck.setdefault(ck, set()).add(a["m"])
+    extra, orfaos = {}, []
+    for kk, c in sorted(cmp.items(), key=lambda x: str(x[1].get("enviado") or ""), reverse=True):
+        mes, ck = kk.split("|", 1)
+        meses = meses_por_ck.get(ck) or set()
+        if mes in meses:
+            continue  # achou a adesão do próprio mês
+        livres = [m for m in meses if f"{m}|{ck}" not in cmp and f"{m}|{ck}" not in extra]
+        if livres:
+            alvo = min(livres, key=lambda m: (abs(_mes_num(m) - _mes_num(mes)), m))
+            extra[f"{alvo}|{ck}"] = c
+        elif not meses:
+            orfaos.append({k: c.get(k) for k in ("mes", "pl", "ch", "eq", "esp", "vi", "enviado", "url")})
+    return extra, sorted(orfaos, key=lambda c: str(c.get("enviado") or ""), reverse=True)
+
+
 def aplicar_nos_pacotes(db: Session, registro: list) -> int:
     """Aplica o registro e as marcas (comp/regras e comp/<mês>) nas adesões de "all", "t:*" e "e:*".
 
     Só regrava o pacote que mudou e mantém a origem dele (importação ou busca). Devolve quantas adesões mudaram
     (somando os pacotes, como o pix.py)."""
     cmp = _mais_recentes(registro)
+    geral = ler(db, "all") or {}
+    extra, orfaos = _ligar_pela_placa(cmp, geral.get("ades") or [] if isinstance(geral, dict) else [])
+    cmp = {**extra, **cmp}  # o comprovante do próprio mês sempre vence
+    guardar(db, ORFAOS, orfaos, "drive")
     marcas = {d["id"]: d["data"] for d in bp.listar(db, "comp", limite=1_000_000)}
     regras = marcas.get("regras") if isinstance(marcas.get("regras"), dict) else {}
     total = 0

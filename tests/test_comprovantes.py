@@ -239,3 +239,48 @@ def test_ja_pago_chega_ao_pacote_de_quem_ve_sem_o_banco_ao_vivo():
     marcas["2026-11"]["ABC1D23"] = {"pa": False, "paby": "", "paat": ""}  # retirado
     cp._fix(a, {}, marcas, {})
     assert a["mk"] == {"pa": False}
+
+
+def test_comprovante_de_outro_mes_liga_pela_placa_e_o_que_sobra_vira_aviso(app, db):
+    """06/12: a vendedora interna anexou na lista de dezembro uma adesão que no SGA é de novembro; o comprovante não
+    aparecia no card. Agora liga pela placa à adesão sem comprovante do mês mais próximo; o que não acha adesão
+    nenhuma fica na lista de aviso da gestão. Dados inventados."""
+    ades = [{"m": "2026-11", "n": "Associado Inventado", "pl": "ABC1D23", "dc": "05/11/2026"},
+            {"m": "2026-11", "n": "Associado Inventado Dois", "pl": "XYZ9K88", "dc": "06/11/2026"},
+            {"m": "2026-12", "n": "Associado Inventado Dois", "pl": "XYZ9K88", "dc": "02/12/2026"}]
+    guardar(db, "all", {"ades": [dict(a) for a in ades]}, "busca")
+    guardar(db, "t:LUA", {"ades": [dict(a) for a in ades]}, "busca")
+    db.commit()
+    registro = [
+        {"mes": "2026-12", "pl": "ABC1D23", "valor": 140.0, "vi": 140.0, "url": "u1", "enviado": "2026-12-03T19:34:00Z"},
+        {"mes": "2026-11", "pl": "XYZ9K88", "valor": 200.0, "vi": 200.0, "url": "u2", "enviado": "2026-12-01T10:00:00Z"},
+        {"mes": "2026-10", "pl": "XYZ9K88", "valor": 99.0, "vi": 99.0, "url": "u3", "enviado": "2026-12-02T10:00:00Z"},
+        {"mes": "2026-11", "pl": "SEM0A00", "valor": 50.0, "vi": 50.0, "url": "u4", "enviado": "2026-12-04T10:00:00Z",
+         "eq": "Lua", "esp": "Especialista Inventado"}]
+    assert cp.aplicar_nos_pacotes(db, registro) == 6
+    db.commit()
+    for chave in ("all", "t:LUA"):
+        a1, nov, dez = ler(db, chave)["ades"]
+        assert a1["cp"]["url"] == "u1" and a1["cp"]["v"] == 140.0   # dezembro informado -> adesão de novembro
+        assert nov["cp"]["url"] == "u2"                               # o do próprio mês continua
+        assert dez["cp"]["url"] == "u3"                               # outubro sem adesão -> a livre mais próxima
+    orfaos = ler(db, cp.ORFAOS)
+    assert [(o["pl"], o["mes"], o["esp"]) for o in orfaos] == [("SEM0A00", "2026-11", "Especialista Inventado")]
+
+
+def test_busca_reaplica_os_comprovantes_ligados_pela_placa(app, db):
+    """Depois da busca (o script liga só pelo mês), o comprovante ligado pela placa continua no card."""
+    import app.busca.completa as bc
+    from app.busca.entrada import Saida
+    from .conftest import cfg_teste as _cfg
+    guardar(db, "all", {"meses_base": ["2026-10"], "base": 1}, "importacao")
+    guardar(db, "comp_registro", [{"mes": "2026-12", "pl": "ABC1D23", "valor": 140.0, "vi": 140.0, "url": "u1",
+                                   "enviado": "2026-12-03T19:34:00Z"}], "drive")
+    db.commit()
+    saida = Saida(pacotes={"all": {"ades": [{"m": "2026-11", "n": "Associado Inventado", "pl": "ABC1D23",
+                                             "dc": "05/11/2026"}]}})
+    cfg = _cfg(sga_token="t", sga_usuario="u", sga_senha="s")
+    r = bc.busca_completa(app.state.Sessao, cfg, rodar=lambda e: saida, clientes=(object(), None, object()))
+    assert r["ok"] is True, r
+    db.expire_all()
+    assert ler(db, "all")["ades"][0]["cp"]["url"] == "u1"

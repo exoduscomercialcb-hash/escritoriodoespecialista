@@ -663,3 +663,24 @@ def test_comprovantes_em_tela_cheia_e_ja_pago_em_lote(servidor_com_dados, navega
     expect(stat("Total a receber")).to_have_text("R$\xa0300,00")  # voltou para o total a receber
     assert not erros, erros
     ctx.close()
+
+
+def test_card_mostra_comprovantes_que_nao_acharam_a_adesao(tmp_path, navegador):
+    """06/12: a gestão vê no card os comprovantes cuja placa não está nas adesões (dados inventados)."""
+    def preparar(s):
+        guardar(s, "all", PACOTE_ALL, "importacao")
+        guardar(s, "comp_orfaos", [{"mes": "2026-11", "pl": "SEM0A00", "eq": "Lua", "esp": "Especialista Inventado",
+                                    "vi": 50, "enviado": "2026-12-04T10:00:00Z", "url": "https://drive.google.com/x"}],
+                "drive")
+    with _subir_servidor(tmp_path / "teste.db", preparar) as url:
+        ctx, pg, erros = _pagina(navegador, 390)
+        pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+        pg.click('#home [data-go="cp"]')
+        caixa = pg.locator("#cpOrfaos")
+        expect(caixa).to_be_visible()
+        expect(caixa.locator("h3")).to_have_text("Comprovantes que não acharam a adesão (1)")
+        expect(caixa).to_contain_text("SEM0A00")
+        expect(caixa.locator("a", has_text="Ver comprovante")).to_have_attribute("href", "https://drive.google.com/x")
+        assert _sem_rolagem_lateral(pg)
+        assert not erros, erros
+        ctx.close()

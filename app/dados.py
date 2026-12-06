@@ -271,7 +271,8 @@ def pacote_da_pessoa(db: Session, p: Pessoa) -> dict:
             equipes = {N(eq)} if N(eq) else set()
     busca = ler(db, "busca") or {}
     info = ler(db, "importacao") or {}
-    return {"perfil": perfil, "pacote": pacote, "specs": [_lista(db, n) for n in nomes],
+    orfaos = (ler(db, "comp_orfaos") or []) if p.tipo in {"admin", "coordenacao", "financeiro"} else []
+    return {"perfil": perfil, "pacote": pacote, "specs": [_lista(db, n) for n in nomes], "comp_orfaos": orfaos,
             "motivos": ler(db, "motivos"), "rtcfg": ler(db, "rtcfg"),
             "gas": _tokens_gas(db, p, equipes, set(nomes)),
             "dados_de": busca.get("feita_em") or info.get("gerado_em")}

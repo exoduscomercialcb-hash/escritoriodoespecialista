@@ -115,6 +115,11 @@ def gravar_saida(db: Session, saida: Saida, inicio: datetime) -> int:
     guardar(db, "novos_cancelados", saida.novos_cancelados or {}, "busca")
     guardar(db, "busca", {"feita_em": agora().isoformat(), "inicio": inicio.isoformat(), "resumo": saida.resumo},
             "busca")
+    db.flush()
+    # 06/12: o script liga comprovante e adesão só pelo mês; aqui entra também a ligação pela placa
+    # (app/comprovantes.py, _ligar_pela_placa), para o comprovante não sumir do card até a próxima leitura do Drive
+    from ..comprovantes import aplicar_nos_pacotes
+    aplicar_nos_pacotes(db, ler(db, "comp_registro") or [])
     db.commit()
     return len(pacotes)
 

@@ -423,3 +423,6 @@ a.pcard { text-decoration: none; }
 .vtab tr.cpp .cp-obs { background: #ffffff; color: #111111; }
 .cleg i.k { background: #111111; color: #fff; border-color: #111111; }
 .btn.pa { background: #111111; color: #ffffff; border-color: #111111; } .btn.pa:disabled { opacity: .45; }
+
+/* 06/12: comprovantes que não acharam a adesão */
+.cp-orf { border-left: 4px solid var(--warn); } .cp-orf h3 { color: var(--warn); }
