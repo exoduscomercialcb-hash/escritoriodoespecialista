@@ -641,7 +641,7 @@ def rodar(entrada: Entrada) -> Saida:
                 rg_ = (REGRAS.get(ck) if ck else None) or (REGRAS.get("NOME:" + N(a_["n"])) if not plx else None) or {}   # lista do coordenador por placa (ou nome, sem placa)
                 if rg_.get("mes") and rg_["mes"] != k: rg_ = {}                                                        # regra só vale na ativação do mês indicado
                 mk = dict({x_: v_ for x_, v_ in rg_.items() if x_ in ("nc", "obs")}, **(((CMARK.get(k) or {}).get(ck) or {}) if ck else {}))
-                if mk: a_["mk"] = {x_: mk.get(x_) for x_ in ("ok", "nc", "obs", "okby", "okat", "pg", "pgby", "pgat", "pgl", "pa", "paby", "paat") if mk.get(x_) not in (None, "")}   # ADAPTAÇÃO: pa/paby/paat = "já pago" (03/12, só no sistema novo)
+                if mk: a_["mk"] = {x_: mk.get(x_) for x_ in ("ok", "nc", "obs", "okby", "okat", "pg", "pgby", "pgat", "pgl", "pa", "paby", "paat", "il", "dv", "ilby", "ilat") if mk.get(x_) not in (None, "")}   # ADAPTAÇÃO: pa/paby/paat = "já pago" (03/12); il/dv/ilby/ilat = local e desconto da instalação corrigidos (09/12); só no sistema novo
     log("lista de adesões:", len(ADES), "| sem cotação:", sum(1 for a in ADES if not a["cot"]))
     META = {"meses_ad": AM, "val_ate": max([i for i, k in enumerate(AM) if k <= (VALMS[-1] if VALMS else cut)], default=-1), "meses_base": mb, "atualizado": NOW.isoformat(timespec="minutes")}
 

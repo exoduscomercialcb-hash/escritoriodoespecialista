@@ -665,6 +665,55 @@ def test_comprovantes_em_tela_cheia_e_ja_pago_em_lote(servidor_com_dados, navega
     ctx.close()
 
 
+def test_coordenacao_corrige_local_e_desconto_da_instalacao(servidor_com_dados, navegador):
+    """09/12 (Rafael): no card de comprovantes, a coordenação e o financeiro corrigem à mão o local da instalação do
+    rastreador e o valor a descontar; o "a receber" muda na hora e a correção fica gravada. Dados inventados."""
+    ctx, pg, erros = _pagina(navegador, 1600)
+    pg.goto(servidor_com_dados + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+    expect(pg).to_have_url(servidor_com_dados + "/escritorio")
+    pg.wait_for_load_state("networkidle")
+    pg.evaluate("""() => fetch('/api/banco/comp/2026-11', {method: 'PATCH', headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({TST2B01: {pg: 300}})})""")
+    pg.reload()
+    pg.click('#home [data-go="cp"]')
+    stat = lambda nome: pg.locator("#cpStats .stat", has=pg.locator(f'span:text-is("{nome}")')).locator("b")  # noqa: E731
+    ler = "() => fetch('/api/banco/comp/2026-11').then(r => r.json())"
+    expect(stat("Total a receber")).to_have_text("R$\xa0300,00")  # no SGA, sem instalação: sem desconto
+    local = pg.locator('#cpList select[data-il="TST2B01"]')
+    expect(local.locator("option").first).to_have_text("Do SGA (Sem instalação)")
+    expect(pg.locator('#cpList input[data-dv="TST2B01"]')).to_have_count(0)
+    local.select_option("R")
+    expect(pg.locator("#toast")).to_have_text("Local da instalação: Residência ✓")
+    expect(stat("Desconto instalação do rastreador")).to_have_text("1 · −R$\xa0100,00")
+    expect(stat("Total a receber")).to_have_text("R$\xa0200,00")
+    linha = pg.locator("#cpList tr", has=pg.locator('input[data-sel="TST2B01"]'))
+    expect(linha).to_contain_text("Corrigido · no SGA: Sem instalação · Coordenação")
+    valor = pg.locator('#cpList input[data-dv="TST2B01"]')
+    expect(valor).to_have_attribute("placeholder", "100,00")
+    valor.click()
+    valor.press_sequentially("35,50")
+    expect(pg.locator("#toast")).to_have_text("Desconto da instalação salvo: R$\xa035,50 ✓")
+    expect(stat("Total a receber")).to_have_text("R$\xa0264,50")
+    doc = pg.evaluate(ler)["data"]["TST2B01"]
+    assert doc["il"] == "R" and doc["dv"] == 35.5 and doc["ilby"] == "Coordenação" and doc["ilat"] and doc["pg"] == 300
+    pg.select_option('#cpList select[data-cfs="inst"]', "Residência (corrigido)")
+    expect(pg.locator("#cpList tbody tr")).to_have_count(1)
+    pg.click("#cpClrF")
+    # "Não será cobrada" continua valendo por cima da correção
+    pg.check('#cpList input[data-nc="TST2B01"]')
+    expect(stat("Total a receber")).to_have_text("R$\xa0300,00")
+    pg.uncheck('#cpList input[data-nc="TST2B01"]')
+    expect(stat("Total a receber")).to_have_text("R$\xa0264,50")
+    # sem instalação: não desconta, mesmo com valor guardado; voltar ao SGA desfaz o local
+    pg.locator('#cpList select[data-il="TST2B01"]').select_option("S")
+    expect(stat("Total a receber")).to_have_text("R$\xa0300,00")
+    pg.locator('#cpList select[data-il="TST2B01"]').select_option("")
+    expect(pg.locator("#toast")).to_have_text("Local da instalação: o do SGA ✓")
+    assert pg.evaluate(ler)["data"]["TST2B01"]["il"] == ""
+    assert not erros, erros
+    ctx.close()
+
+
 def test_card_mostra_comprovantes_que_nao_acharam_a_adesao(tmp_path, navegador):
     """06/12: a gestão vê no card os comprovantes cuja placa não está nas adesões (dados inventados)."""
     def preparar(s):

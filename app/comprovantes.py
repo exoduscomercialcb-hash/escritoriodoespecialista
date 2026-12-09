@@ -226,7 +226,7 @@ def _fix(a_: dict, cmp: dict, marcas: dict, regras: dict) -> bool:
     do_mes = marcas.get(k) if isinstance(marcas.get(k), dict) else {}
     marca = do_mes.get(ck) if isinstance(do_mes.get(ck), dict) else {}
     mk = dict({x_: v_ for x_, v_ in rg_.items() if x_ in ("nc", "obs")}, **marca)
-    mk = {x_: mk.get(x_) for x_ in ("ok", "nc", "obs", "okby", "okat", "pg", "pgby", "pgat", "pgl", "pa", "paby", "paat")
+    mk = {x_: mk.get(x_) for x_ in ("ok", "nc", "obs", "okby", "okat", "pg", "pgby", "pgat", "pgl", "pa", "paby", "paat", "il", "dv", "ilby", "ilat")
           if mk.get(x_) not in (None, "")}
     if mk:
         a_["mk"] = mk

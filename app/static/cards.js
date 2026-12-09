@@ -637,7 +637,7 @@ function renderVA() {
     VB = idx.slice().reverse().map(i => {
       const m = d.meses_ad[i], val = i <= d.val_ate, v = (s.va || [])[i] || 0;
       const rv = ((d.pend || {}).rows || []).filter(r => r.tipo === 'reat' && r.val && r.t === d.vi.t && r.mes === m).length;
-      const L = (d.ades || []).filter(a => a.m === m && a.t === d.vi.t).map(r => { const c = cpCalc(r), dsc = c.inst && !c.mk.nc ? (c.lagos ? LAGOS_VAL : INST_VAL[c.inst]) : 0; return Object.assign({}, c, { desc: dsc, rec: (c.v || 0) - dsc }); }).filter(c => c.tem);   // 20/11 (Rafael): no bônus da vendedora interna o rastreador é descontado, menos nas adesões de dia de meta batida (nc)
+      const L = (d.ades || []).filter(a => a.m === m && a.t === d.vi.t).map(r => { const c = cpCalc(r), dsc = c.mk.nc ? 0 : c.dcheio; return Object.assign({}, c, { desc: dsc, rec: (c.v || 0) - dsc }); }).filter(c => c.tem);   // 20/11 (Rafael): no bônus da vendedora interna o rastreador é descontado, menos nas adesões de dia de meta batida (nc)
       const anex = L.reduce((a, c) => a + c.rec, 0), hit = v >= meta;
       return { m, v, rv, val, hit, n: L.length, anex, bon: hit ? Math.max(0, anex) / 2 : 0, falta: Math.max(0, meta - v) };
     });
@@ -649,7 +649,7 @@ function renderVA() {
   if (!d.vi && d.vib && (!t || norm(t).startsWith('exodus'))) {
     idx.slice().reverse().forEach(i => d.vib.forEach(w => {
       const m = d.meses_ad[i], val = i <= d.val_ate, z = ((d.vesp || {})[w.t] || {})[w.key] || {}, v = (z.va || [])[i] || 0, meta = w.meta || 15;
-      const L = (d.ades || []).filter(a => (a.t === w.t && norm(a.esp) === norm(w.nome) && a.m === m) || (a.vf && norm(a.vf) === norm(w.first) && (a.vfm || a.m) === m)).map(r => { const c = cpCalc(r), dsc = c.inst && !c.mk.nc ? (c.lagos ? LAGOS_VAL : INST_VAL[c.inst]) : 0; return Object.assign({}, c, { desc: dsc, rec: (c.v || 0) - dsc }); }).filter(c => c.tem);
+      const L = (d.ades || []).filter(a => (a.t === w.t && norm(a.esp) === norm(w.nome) && a.m === m) || (a.vf && norm(a.vf) === norm(w.first) && (a.vfm || a.m) === m)).map(r => { const c = cpCalc(r), dsc = c.mk.nc ? 0 : c.dcheio; return Object.assign({}, c, { desc: dsc, rec: (c.v || 0) - dsc }); }).filter(c => c.tem);
       const anex = L.reduce((s_, c) => s_ + c.rec, 0), hit = v >= meta;
       IB.push({ m, nome: w.nome, v, val, hit, meta, n: L.length, anex, bon: hit ? Math.max(0, anex) / 2 : 0, falta: Math.max(0, meta - v) });
     }));
@@ -1160,6 +1160,7 @@ const pnum = x => { let t = String(x == null ? '' : x).replace(/[^\d,.-]/g, '');
 const nfm = v => v == null ? '' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const CP_DESDE = '2026-10';
 const INST_TXT = { B: 'Base', R: 'Residência' }, INST_VAL = { B: 50, R: 100 };
+const CP_IL = { B: 'Base', R: 'Residência', S: 'Sem instalação' };   // 09/12: local da instalação corrigido à mão
 const LAGOS_VAL = 50, LAGOS = new Set(['RIO DAS OSTRAS', 'CABO FRIO', 'MACAE', 'ARARUAMA', 'SAO PEDRO DA ALDEIA', 'MARICA', 'SAQUAREMA', 'CASIMIRO DE ABREU', 'ARRAIAL DO CABO', 'ARMACAO DOS BUZIOS', 'BUZIOS', 'IGUABA GRANDE', 'SILVA JARDIM', 'CAMPOS DOS GOYTACAZES', 'CAMPOS']);   // lista do Rafael (04/11)   // regra do Rafael (04/11): associado da Região dos Lagos desconta R$ 50 do rastreador
 const isLagos = r => LAGOS.has(String(r.cid || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim());
 const TEAM_LEAD_ID = { 'RECREIO': 79, 'LUA': 70, 'ELITE': 81, 'ÁGUIAS': 44, 'PÉ NO CHÃO': 61, 'TUBARÕES': 71, 'MAGNATAS': 38, 'ELIM': 95 };
@@ -1184,13 +1185,17 @@ function cpMark(r) {
   return Object.assign({}, r.mk || {}, live || {});
 }
 function cpCalc(r) {
-  const mk = cpMark(r), inst = r.inst || '', isen = CP_SEM_DESC.has(r.t), nc = !!mk.nc || isen;
-  const lagos = isLagos(r), desc = inst && !nc ? (lagos ? LAGOS_VAL : INST_VAL[inst]) : 0;
+  const mk = cpMark(r), isen = CP_SEM_DESC.has(r.t), nc = !!mk.nc || isen;
+  // 09/12 (Rafael): a coordenação e o financeiro corrigem à mão o local da instalação (il: B, R ou S = sem instalação)
+  // e o valor do desconto (dv); sem a correção, vale o que veio dos atendimentos do SGA e a tabela (base, residência, Lagos)
+  const il = CP_IL[mk.il] ? mk.il : '', inst = il ? (il === 'S' ? '' : il) : (r.inst || '');
+  const dv = mk.dv != null && mk.dv !== '' && isFinite(+mk.dv) ? Math.max(0, +mk.dv) : null;
+  const lagos = isLagos(r), dauto = inst ? (lagos ? LAGOS_VAL : INST_VAL[inst]) : 0, dcheio = inst ? (dv != null ? dv : dauto) : 0, desc = !nc ? dcheio : 0;
   const vc = r.cp && r.cp.v != null && r.cp.v !== '' ? +r.cp.v : null;   // valor informado no comprovante
   const pg = mk.pg != null && mk.pg !== '' ? +mk.pg : null;                // valor lançado como pago pelo financeiro/coordenação
   const v = pg != null ? pg : vc;
   const liq = (v || 0) - desc, ja = mk.pa ? liq : 0;   // 03/12 (Rafael): o que já foi pago sai do "a receber" e aparece em "Já pago"
-  return { mk, inst, nc, isen, lagos, desc, v, vc, pg, liq, ja, rec: liq - ja, ok: !!mk.ok, pa: !!mk.pa, tem: !!r.cp || pg != null, comp: !!r.cp };
+  return { mk, inst, il, dv, dauto, dcheio, man: !!il || (dv != null && !!inst), nc, isen, lagos, desc, v, vc, pg, liq, ja, rec: liq - ja, ok: !!mk.ok, pa: !!mk.pa, tem: !!r.cp || pg != null, comp: !!r.cp };
 }
 if (location.protocol === 'file:') window.__teste = { cpMark: r => cpMark(r), cpCalc: r => cpCalc(r), cpKey: r => cpKey(r), renderCanc: () => renderCanc(), dynDe: r => dynDe(r), get CP() { return CP; }, get E() { return E; }, get S() { return S; } };   // só nos testes de regressão (arquivo local); no link publicado não existe
 function setupCP() {
@@ -1234,7 +1239,7 @@ async function renderCP() {
   const tot = { n: C.length, com: C.filter(x => x.c.tem).length, ag: C.filter(x => x.c.tem && !x.c.ok).length, ok: C.filter(x => x.c.ok).length, vEnv: sv(c => c.tem), vAg: sv(c => c.tem && !c.ok), vOk: sv(c => c.ok), desc: C.reduce((a, x) => a + x.c.desc, 0), nd: C.filter(x => x.c.desc > 0).length, ja: C.reduce((a, x) => a + x.c.ja, 0), nja: C.filter(x => x.c.pa).length, rec: C.reduce((a, x) => a + x.c.rec, 0) };
   const per = mlab(CP.mes), teamName = CP.team ? (d.nomes[CP.team] || CP.team) : (E.esp || '');
   $('cpTitle').textContent = 'Comprovante de adesões' + (teamName ? ' · ' + teamName : '');
-  $('cpSub').textContent = (teamName && d.leaders[CP.team] ? 'Líder: ' + d.leaders[CP.team] + ' · ' : '') + per + ' · adesões do SGA · instalação do rastreador pelos atendimentos do SGA: na base desconta ' + brl(50) + ', na residência ' + brl(100) + ', associado da Região dos Lagos ' + brl(LAGOS_VAL) + ', sem atendimento de instalação não desconta · baixa = pagamento conferido e validado pelo financeiro.';
+  $('cpSub').textContent = (teamName && d.leaders[CP.team] ? 'Líder: ' + d.leaders[CP.team] + ' · ' : '') + per + ' · adesões do SGA · instalação do rastreador pelos atendimentos do SGA: na base desconta ' + brl(50) + ', na residência ' + brl(100) + ', associado da Região dos Lagos ' + brl(LAGOS_VAL) + ', sem atendimento de instalação não desconta' + (confere ? ' (o local e o valor podem ser corrigidos na coluna Instalação)' : '') + ' · baixa = pagamento conferido e validado pelo financeiro.';
   const cpSt = [[nf(tot.n), 'Adesões'], [nf(tot.com) + ' · ' + brl(tot.vEnv), 'Comprovantes enviados'], [nf(tot.ag) + ' · ' + brl(tot.vAg), 'Aguardando baixa do financeiro'], [nf(tot.ok) + ' · ' + brl(tot.vOk), 'Com baixa (validadas)'], [nf(tot.nd) + ' · −' + brl(tot.desc), 'Desconto instalação do rastreador', 'neg'], [nf(tot.nja) + ' · −' + brl(tot.ja), 'Já pago', 'neg'], [brl(tot.rec), 'Total a receber']];
   $('cpStats').innerHTML = cpSt.map(([v, l, c]) => `<div class="stat"><b class="num${c ? ' ' + c : ''}">${v}</b><span>${l}</span></div>`).join('');
   CP.rep = { arq: 'Comprovante de adesoes', titulo: 'Comprovante de adesões', eq: (teamName || 'Todas as equipes') + (CP.esp ? ' · ' + CP.esp : ''), lider: CP.team && d.leaders[CP.team] ? d.leaders[CP.team] : '', per, upd: d.atualizado, tabs: [], stats: cpSt };
@@ -1258,7 +1263,7 @@ async function renderCP() {
     todos && { id: 't', h: 'Equipe', v: x => d.nomes[x.r.t] || x.r.t || '—' },
     { id: 'pl', h: 'Placa / chassi', ty: 'txt', v: x => x.r.pl || x.r.ch || '' },
     { id: 'dc', h: 'Contrato', v: x => x.r.dc || '—', s: x => dnum(x.r.dc) },
-    { id: 'inst', h: 'Instalação do rastreador', v: x => x.c.inst ? INST_TXT[x.c.inst] + (x.c.lagos ? ' · Região dos Lagos' : '') : 'Sem instalação' },
+    { id: 'inst', h: 'Instalação do rastreador', v: x => (x.c.inst ? INST_TXT[x.c.inst] + (x.c.lagos && x.c.dv == null ? ' · Região dos Lagos' : '') : 'Sem instalação') + (x.c.man ? ' (corrigido)' : '') },
     { id: 'comp', h: 'Comprovante', v: x => x.c.comp ? (x.r.cp.vc === false ? 'Valor divergente' : 'Com comprovante') : 'Sem comprovante' },
     { id: 'pg', h: 'Pago', v: x => x.c.pg != null ? 'Lançado como pago' : 'Não lançado', s: x => x.c.pg == null ? -1 : x.c.pg },
     { id: 'desc', h: 'Desconto', r: 1, v: x => x.c.desc ? '− ' + brl(x.c.desc) : 'Sem desconto', s: x => x.c.desc },
@@ -1308,7 +1313,11 @@ async function renderCP() {
   const link = r => RTCFG.gas + '?tipo=comp&k=' + toks[r.t] + '&m=' + r.m + '&pl=' + encodeURIComponent(cpKey(r)) + '&n=' + encodeURIComponent(r.n || '') + '&esp=' + encodeURIComponent(r.esp || '') + '&eq=' + encodeURIComponent(d.nomes[r.t] || r.t || '');
   $('cpList').innerHTML = !C.length ? '<p class="empty">Nenhuma adesão nesta seleção.</p>' : `<table class="vtab cpt"><thead><tr>${confere ? `<th class="sel"><input type="checkbox" data-selall aria-label="Marcar todas as visíveis"${L.length && L.every(x => CP.sel.has(cpKey(x.r))) ? ' checked' : ''}></th>` : ''}${COLS.map(thOf).join('')}</tr></thead><tbody>${!L.length ? `<tr><td colspan="${COLS.length + (confere ? 1 : 0)}" class="empty">Nenhuma adesão com esses filtros.</td></tr>` : ''}${L.map(({ r, c }) => {
     const k = cpKey(r);
-    const inst = c.inst ? `<span class="pill ${c.nc ? '' : 'mid'}">${INST_TXT[c.inst]}${r.instd ? ' · ' + esc(r.instd.slice(0, 5)) : ''}</span>${r.instst ? `<small class="sub">${esc(r.instst)}</small>` : ''}` : `<span class="pill">Sem instalação</span>${!r.pl && !r.ch ? '<small class="sub">sem placa no SGA</small>' : ''}`;
+    const sgaTxt = r.inst ? INST_TXT[r.inst] : 'Sem instalação';
+    const instMan = c.man ? `<small class="sub">Corrigido${c.il ? ' · no SGA: ' + sgaTxt : ''}${c.dv != null && c.inst ? ' · desconto ' + brl(c.dv) : ''}${c.mk.ilby ? ' · ' + esc(c.mk.ilby) : ''}${c.mk.ilat ? ' · ' + new Date(c.mk.ilat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : ''}</small>` : '';
+    // 09/12: coordenação e financeiro corrigem o local e o valor do desconto (vazio = o do SGA e a tabela)
+    const instEd = confere ? `<div class="cp-inst"><select class="cp-il" data-il="${esc(k)}" aria-label="Local da instalação de ${esc(r.n || '')}"${CP.db ? '' : ' disabled'}><option value="">Do SGA (${sgaTxt})</option>${Object.entries(CP_IL).map(([v, t]) => `<option value="${v}"${c.il === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${c.inst ? `<label class="cp-dvl">Desconto R$ <input class="cp-obs cp-pg num" data-dv="${esc(k)}" inputmode="decimal" value="${c.dv != null ? nfm(c.dv) : ''}" placeholder="${nfm(c.dauto)}" aria-label="Valor do desconto da instalação de ${esc(r.n || '')}"${CP.db ? '' : ' disabled'}></label>` : ''}</div>` : '';
+    const inst = (c.inst ? `<span class="pill ${c.nc ? '' : 'mid'}">${INST_TXT[c.inst]}${r.instd && !c.il ? ' · ' + esc(r.instd.slice(0, 5)) : ''}</span>${r.instst && !c.il ? `<small class="sub">${esc(r.instst)}</small>` : ''}` : `<span class="pill">Sem instalação</span>${!r.pl && !r.ch && !c.il ? '<small class="sub">sem placa no SGA</small>' : ''}`) + instMan + instEd;
     const comp = c.comp ? `<a href="${esc(r.cp.url || '#')}" target="_blank" rel="noopener">Ver comprovante</a><small class="sub">${c.vc != null ? brl(c.vc) + (r.cp.vi != null && Math.abs(+r.cp.vi - c.vc) > 0.009 ? ' (lido no comprovante)' : '') : 'valor não informado'}${r.cp.vi != null && c.vc != null && Math.abs(+r.cp.vi - c.vc) > 0.009 ? ' · informado ' + brl(+r.cp.vi) + ' · divergente: vale o do comprovante' : r.cp.vc === false ? ' · valor divergente' : ''}</small>${gasOk && toks[r.t] && k ? `<a class="btn sm" style="margin-top:6px" href="${esc(link(r))}" target="_blank" rel="noopener">Anexar outro (foto ou PDF)</a>` : ''}`
       : (gasOk && toks[r.t] && k ? (cpLs(r) ? cpPill(r) : '') + `<a class="btn sm" data-cpsent="${esc(r.m + '|' + k)}" href="${esc(link(r))}" target="_blank" rel="noopener"${cpLs(r) ? ' style="margin-top:6px"' : ''}>${cpLs(r) ? 'Anexar de novo' : 'Anexar comprovante (foto ou PDF)'}</a>` : '<span class="pill bad">Sem comprovante</span>');
     const pgSub = c.pg != null ? `<small class="sub">${esc(c.mk.pgby || 'Lançado')}${c.mk.pgat ? ' · ' + new Date(c.mk.pgat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : ''}${c.mk.pgl ? ' · ' + esc(c.mk.pgl) : ''}</small>` : '';
@@ -1326,7 +1335,7 @@ async function renderCP() {
     // PDF: adesões separadas por equipe e, dentro de cada equipe, especialista por especialista
     CP.rep.tabs.push({ sec: 'Adesões do mês (' + nf(L.length) + (L.length !== C.length ? ' de ' + nf(C.length) : '') + ')', nota: 'Separadas por equipe e por especialista · fundo verde = baixa dada pelo financeiro (pagamento validado)' + (fl.length ? ' · filtros da lista: ' + fl.join(' · ') : '') });
     const linha = ({ r, c }) => [r.n || '—', r.pl || r.ch || '—', r.dc || '—',
-      c.inst ? INST_TXT[c.inst] + (r.instd ? ' ' + r.instd.slice(0, 5) : '') + (c.isen ? ' (Inside Sales)' : c.nc ? ' (não cobrada)' : '') : 'Sem instalação',
+      (c.inst ? INST_TXT[c.inst] + (r.instd && !c.il ? ' ' + r.instd.slice(0, 5) : '') + (c.isen ? ' (Inside Sales)' : c.nc ? ' (não cobrada)' : '') : 'Sem instalação') + (c.man ? ' (corrigido)' : ''),
       c.comp ? (c.vc != null ? brl(c.vc) : 'enviado') + (r.cp.vc === false ? ' (divergente)' : '') : 'Sem comprovante',
       c.pg != null ? brl(c.pg) : '—', c.desc ? '− ' + brl(c.desc) : '—', c.ja ? '− ' + brl(c.ja) : '—', brl(c.rec), c.ok ? 'Baixa dada' : c.tem ? 'Aguardando baixa' : '—'];
     const tnome = t => d.nomes[t] || t || 'Sem equipe';
@@ -1439,11 +1448,13 @@ $('cpList').addEventListener('change', e => {
   const who = cpWho(), at = new Date().toISOString();
   const ok = e.target.closest('input[data-ok]'); if (ok) { cpSave(CP.mes, ok.dataset.ok, { ok: ok.checked, okby: ok.checked ? who : '', okat: ok.checked ? at : '' }); toast(ok.checked ? 'Comprovante validado' : 'Validação retirada'); return; }
   const nc = e.target.closest('input[data-nc]'); if (nc) { cpSave(CP.mes, nc.dataset.nc, { nc: nc.checked }); return; }
+  const il = e.target.closest('select[data-il]'); if (il) { cpSave(CP.mes, il.dataset.il, { il: il.value, ilby: who, ilat: at }, il.value ? 'Local da instalação: ' + CP_IL[il.value] : 'Local da instalação: o do SGA'); return; }
+  const dv = e.target.closest('input[data-dv]'); if (dv) { cpFlush(dv); return; }
   const ob = e.target.closest('input[data-obs]'); if (ob) { cpFlush(ob); }
 });
 /* 12/11: valor pago e observação gravam enquanto digita (0,9 s depois da última tecla) e ao sair/fechar a página.
    Antes só gravavam ao sair do campo: quem digitava e fechava perdia o valor. */
-function cpEditando() { const a = document.activeElement; return !!(a && a._sujo && a.matches && a.matches('#cpList input[data-pg], #cpList input[data-obs]')); }
+function cpEditando() { const a = document.activeElement; return !!(a && a._sujo && a.matches && a.matches('#cpList input[data-pg], #cpList input[data-dv], #cpList input[data-obs]')); }
 function cpFlush(inp) {
   clearTimeout(inp._t); if (!inp._sujo) return; inp._sujo = false;
   const quiet = document.activeElement === inp;
@@ -1451,11 +1462,15 @@ function cpFlush(inp) {
     const k = inp.dataset.pg, v = pnum(inp.value);
     cpSave(CP.mes, k, v == null ? { pg: null, pgby: '', pgat: '', pgl: '' } : { pg: v, pgby: cpWho(), pgat: new Date().toISOString(), pgl: 'avulso' },
       v == null ? 'Pagamento retirado' : 'Pagamento salvo: ' + brl(v), quiet);
+  } else if (inp.dataset.dv) {
+    const k = inp.dataset.dv, v = pnum(inp.value);
+    cpSave(CP.mes, k, { dv: v == null ? null : Math.max(0, v), ilby: cpWho(), ilat: new Date().toISOString() },
+      v == null ? 'Desconto: o da tabela' : 'Desconto da instalação salvo: ' + brl(Math.max(0, v)), quiet);
   } else if (inp.dataset.obs) cpSave(CP.mes, inp.dataset.obs, { obs: inp.value.trim() }, 'Observação salva', quiet);
 }
-function cpFlushTodos() { document.querySelectorAll('#cpList input[data-pg], #cpList input[data-obs]').forEach(cpFlush); }
+function cpFlushTodos() { document.querySelectorAll('#cpList input[data-pg], #cpList input[data-dv], #cpList input[data-obs]').forEach(cpFlush); }
 $('cpList').addEventListener('input', e => {
-  const inp = e.target.closest('input[data-pg], input[data-obs]'); if (!inp) return;
+  const inp = e.target.closest('input[data-pg], input[data-dv], input[data-obs]'); if (!inp) return;
   inp._sujo = true; clearTimeout(inp._t); inp._t = setTimeout(() => cpFlush(inp), 900);
 });
 $('cpList').addEventListener('focusout', () => { if (CP._depois) { CP._depois = false; setTimeout(() => { if (!cpEditando()) renderCP(); else CP._depois = true; }, 50); } });
