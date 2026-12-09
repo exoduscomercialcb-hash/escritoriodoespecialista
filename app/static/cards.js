@@ -1161,6 +1161,7 @@ const nfm = v => v == null ? '' : v.toLocaleString('pt-BR', { minimumFractionDig
 const CP_DESDE = '2026-10';
 const INST_TXT = { B: 'Base', R: 'Residência' }, INST_VAL = { B: 50, R: 100 };
 const CP_IL = { B: 'Base', R: 'Residência', S: 'Sem instalação' };   // 09/12: local da instalação corrigido à mão
+const LAGOS_FIXO_ATE = '2026-12';   // 09/12 (Rafael): até as adesões de novembro, Região dos Lagos = R$ 50 sem correção de valor
 const LAGOS_VAL = 50, LAGOS = new Set(['RIO DAS OSTRAS', 'CABO FRIO', 'MACAE', 'ARARUAMA', 'SAO PEDRO DA ALDEIA', 'MARICA', 'SAQUAREMA', 'CASIMIRO DE ABREU', 'ARRAIAL DO CABO', 'ARMACAO DOS BUZIOS', 'BUZIOS', 'IGUABA GRANDE', 'SILVA JARDIM', 'CAMPOS DOS GOYTACAZES', 'CAMPOS']);   // lista do Rafael (04/11)   // regra do Rafael (04/11): associado da Região dos Lagos desconta R$ 50 do rastreador
 const isLagos = r => LAGOS.has(String(r.cid || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim());
 const TEAM_LEAD_ID = { 'RECREIO': 79, 'LUA': 70, 'ELITE': 81, 'ÁGUIAS': 44, 'PÉ NO CHÃO': 61, 'TUBARÕES': 71, 'MAGNATAS': 38, 'ELIM': 95 };
@@ -1190,12 +1191,15 @@ function cpCalc(r) {
   // e o valor do desconto (dv); sem a correção, vale o que veio dos atendimentos do SGA e a tabela (base, residência, Lagos)
   const il = CP_IL[mk.il] ? mk.il : '', inst = il ? (il === 'S' ? '' : il) : (r.inst || '');
   const dv = mk.dv != null && mk.dv !== '' && isFinite(+mk.dv) ? Math.max(0, +mk.dv) : null;
-  const lagos = isLagos(r), dauto = inst ? (lagos ? LAGOS_VAL : INST_VAL[inst]) : 0, dcheio = inst ? (dv != null ? dv : dauto) : 0, desc = !nc ? dcheio : 0;
+  // 09/12 (Rafael): adesões até novembro da Região dos Lagos descontam sempre R$ 50 (base ou residência), mesmo com valor
+  // corrigido à mão; a correção do valor (dv) vale para a Região dos Lagos só nas adesões a partir de dezembro
+  const lagos = isLagos(r), lagosFixo = lagos && String(r.m || '') < LAGOS_FIXO_ATE;
+  const dauto = inst ? (lagos ? LAGOS_VAL : INST_VAL[inst]) : 0, dcheio = inst ? (dv != null && !lagosFixo ? dv : dauto) : 0, desc = !nc ? dcheio : 0;
   const vc = r.cp && r.cp.v != null && r.cp.v !== '' ? +r.cp.v : null;   // valor informado no comprovante
   const pg = mk.pg != null && mk.pg !== '' ? +mk.pg : null;                // valor lançado como pago pelo financeiro/coordenação
   const v = pg != null ? pg : vc;
   const liq = (v || 0) - desc, ja = mk.pa ? liq : 0;   // 03/12 (Rafael): o que já foi pago sai do "a receber" e aparece em "Já pago"
-  return { mk, inst, il, dv, dauto, dcheio, man: !!il || (dv != null && !!inst), nc, isen, lagos, desc, v, vc, pg, liq, ja, rec: liq - ja, ok: !!mk.ok, pa: !!mk.pa, tem: !!r.cp || pg != null, comp: !!r.cp };
+  return { mk, inst, il, dv: lagosFixo ? null : dv, dauto, dcheio, lagosFixo, man: !!il || (dv != null && !!inst && !lagosFixo), nc, isen, lagos, desc, v, vc, pg, liq, ja, rec: liq - ja, ok: !!mk.ok, pa: !!mk.pa, tem: !!r.cp || pg != null, comp: !!r.cp };
 }
 if (location.protocol === 'file:') window.__teste = { cpMark: r => cpMark(r), cpCalc: r => cpCalc(r), cpKey: r => cpKey(r), renderCanc: () => renderCanc(), dynDe: r => dynDe(r), get CP() { return CP; }, get E() { return E; }, get S() { return S; } };   // só nos testes de regressão (arquivo local); no link publicado não existe
 function setupCP() {
@@ -1316,7 +1320,7 @@ async function renderCP() {
     const sgaTxt = r.inst ? INST_TXT[r.inst] : 'Sem instalação';
     const instMan = c.man ? `<small class="sub">Corrigido${c.il ? ' · no SGA: ' + sgaTxt : ''}${c.dv != null && c.inst ? ' · desconto ' + brl(c.dv) : ''}${c.mk.ilby ? ' · ' + esc(c.mk.ilby) : ''}${c.mk.ilat ? ' · ' + new Date(c.mk.ilat).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : ''}</small>` : '';
     // 09/12: coordenação e financeiro corrigem o local e o valor do desconto (vazio = o do SGA e a tabela)
-    const instEd = confere ? `<div class="cp-inst"><select class="cp-il" data-il="${esc(k)}" aria-label="Local da instalação de ${esc(r.n || '')}"${CP.db ? '' : ' disabled'}><option value="">Do SGA (${sgaTxt})</option>${Object.entries(CP_IL).map(([v, t]) => `<option value="${v}"${c.il === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${c.inst ? `<label class="cp-dvl">Desconto R$ <input class="cp-obs cp-pg num" data-dv="${esc(k)}" inputmode="decimal" value="${c.dv != null ? nfm(c.dv) : ''}" placeholder="${nfm(c.dauto)}" aria-label="Valor do desconto da instalação de ${esc(r.n || '')}"${CP.db ? '' : ' disabled'}></label>` : ''}</div>` : '';
+    const instEd = confere ? `<div class="cp-inst"><select class="cp-il" data-il="${esc(k)}" aria-label="Local da instalação de ${esc(r.n || '')}"${CP.db ? '' : ' disabled'}><option value="">Do SGA (${sgaTxt})</option>${Object.entries(CP_IL).map(([v, t]) => `<option value="${v}"${c.il === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${c.inst && c.lagosFixo ? '<small class="sub">Região dos Lagos até novembro: desconto fixo de R$ 50</small>' : ''}${c.inst && !c.lagosFixo ? `<label class="cp-dvl">Desconto R$ <input class="cp-obs cp-pg num" data-dv="${esc(k)}" inputmode="decimal" value="${c.dv != null ? nfm(c.dv) : ''}" placeholder="${nfm(c.dauto)}" aria-label="Valor do desconto da instalação de ${esc(r.n || '')}"${CP.db ? '' : ' disabled'}></label>` : ''}</div>` : '';
     const inst = (c.inst ? `<span class="pill ${c.nc ? '' : 'mid'}">${INST_TXT[c.inst]}${r.instd && !c.il ? ' · ' + esc(r.instd.slice(0, 5)) : ''}</span>${r.instst && !c.il ? `<small class="sub">${esc(r.instst)}</small>` : ''}` : `<span class="pill">Sem instalação</span>${!r.pl && !r.ch && !c.il ? '<small class="sub">sem placa no SGA</small>' : ''}`) + instMan + instEd;
     const comp = c.comp ? `<a href="${esc(r.cp.url || '#')}" target="_blank" rel="noopener">Ver comprovante</a><small class="sub">${c.vc != null ? brl(c.vc) + (r.cp.vi != null && Math.abs(+r.cp.vi - c.vc) > 0.009 ? ' (lido no comprovante)' : '') : 'valor não informado'}${r.cp.vi != null && c.vc != null && Math.abs(+r.cp.vi - c.vc) > 0.009 ? ' · informado ' + brl(+r.cp.vi) + ' · divergente: vale o do comprovante' : r.cp.vc === false ? ' · valor divergente' : ''}</small>${gasOk && toks[r.t] && k ? `<a class="btn sm" style="margin-top:6px" href="${esc(link(r))}" target="_blank" rel="noopener">Anexar outro (foto ou PDF)</a>` : ''}`
       : (gasOk && toks[r.t] && k ? (cpLs(r) ? cpPill(r) : '') + `<a class="btn sm" data-cpsent="${esc(r.m + '|' + k)}" href="${esc(link(r))}" target="_blank" rel="noopener"${cpLs(r) ? ' style="margin-top:6px"' : ''}>${cpLs(r) ? 'Anexar de novo' : 'Anexar comprovante (foto ou PDF)'}</a>` : '<span class="pill bad">Sem comprovante</span>');
