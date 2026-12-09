@@ -218,6 +218,7 @@ Erros do sistema atual (artefato no Claude): `docs/MANUAL_SISTEMA_ATUAL.md`, se�
 | Render não conecta no banco ("Network is unreachable") | Usar o endereço do **Session pooler**, não o da conexão direta (o Render não tem IPv6). |
 | Hostinger recusa o CNAME ("content is not valid") | No "Aponta para", só `escritorio-do-especialista.onrender.com`, sem `https://` e sem `/`. |
 | Pessoa vê "acesso não liberado" mesmo cadastrada | Ver na tabela de Cadastros com qual e-mail ela está ligada; se trocou de conta, mudar o e-mail pelo **Editar**. |
+| 09/12 | Teste do navegador "corrige local e desconto da instalação" falhou uma vez no GitHub: a escolha "Do SGA" não gravou | O teste trocava o local enquanto a releitura do banco da gravação anterior ainda redesenhava a lista: a escolha caía num campo já trocado | O teste espera o aviso de salvo e a rede parar antes de cada troca | `test_coordenacao_corrige_local_e_desconto_da_instalacao` |
 
 ## Próximo passo
 

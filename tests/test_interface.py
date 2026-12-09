@@ -704,9 +704,15 @@ def test_coordenacao_corrige_local_e_desconto_da_instalacao(servidor_com_dados, 
     expect(stat("Total a receber")).to_have_text("R$\xa0300,00")
     pg.uncheck('#cpList input[data-nc="TST2B01"]')
     expect(stat("Total a receber")).to_have_text("R$\xa0264,50")
+    # cada gravação termina (aviso e releitura do banco) antes da próxima: a releitura redesenha a lista e um clique
+    # no meio dela caía num campo que já tinha sido trocado (falhou no GitHub em 09/12)
+    expect(pg.locator("#toast")).to_have_text("Salvo ✓")
+    pg.wait_for_load_state("networkidle")
     # sem instalação: não desconta, mesmo com valor guardado; voltar ao SGA desfaz o local
     pg.locator('#cpList select[data-il="TST2B01"]').select_option("S")
     expect(stat("Total a receber")).to_have_text("R$\xa0300,00")
+    expect(pg.locator("#toast")).to_have_text("Local da instalação: Sem instalação ✓")
+    pg.wait_for_load_state("networkidle")
     pg.locator('#cpList select[data-il="TST2B01"]').select_option("")
     expect(pg.locator("#toast")).to_have_text("Local da instalação: o do SGA ✓")
     assert pg.evaluate(ler)["data"]["TST2B01"]["il"] == ""
