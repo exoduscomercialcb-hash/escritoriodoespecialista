@@ -241,6 +241,19 @@ def test_ja_pago_chega_ao_pacote_de_quem_ve_sem_o_banco_ao_vivo():
     assert a["mk"] == {"pa": False}
 
 
+def test_local_e_desconto_da_instalacao_corrigidos_chegam_ao_pacote():
+    """09/12: a correção do local da instalação (il) e do valor do desconto (dv) vai para o mk da adesão, como o
+    "já pago"; desconto zero também vale. Dados inventados."""
+    a = {"m": "2026-12", "pl": "ABC1D23", "n": "Associado Inventado", "dc": "05/12/2026", "inst": "R"}
+    marcas = {"2026-12": {"ABC1D23": {"il": "B", "dv": 0, "ilby": "Financeiro", "ilat": "2026-12-09T12:00:00Z"}}}
+    assert cp._fix(a, {}, marcas, {}) is True
+    assert a["mk"] == {"il": "B", "dv": 0, "ilby": "Financeiro", "ilat": "2026-12-09T12:00:00Z"}
+    assert a["inst"] == "R"  # o que veio do SGA não é apagado: a correção fica à parte
+    marcas["2026-12"]["ABC1D23"] = {"il": "", "dv": None, "ilby": "Financeiro", "ilat": "2026-12-09T13:00:00Z"}
+    cp._fix(a, {}, marcas, {})
+    assert a["mk"] == {"ilby": "Financeiro", "ilat": "2026-12-09T13:00:00Z"}
+
+
 def test_comprovante_de_outro_mes_liga_pela_placa_e_o_que_sobra_vira_aviso(app, db):
     """06/12: a vendedora interna anexou na lista de dezembro uma adesão que no SGA é de novembro; o comprovante não
     aparecia no card. Agora liga pela placa à adesão sem comprovante do mês mais próximo; o que não acha adesão

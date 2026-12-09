@@ -263,6 +263,12 @@ details.more summary { cursor: pointer; color: var(--accent); font-weight: 600; 
 .topscroll::-webkit-scrollbar { height: 12px; } .topscroll::-webkit-scrollbar-track { background: var(--surface-2); border-radius: 6px; } .topscroll::-webkit-scrollbar-thumb { background: #9fb0c8; border-radius: 6px; } .topscroll::-webkit-scrollbar-thumb:hover { background: var(--accent); }
 .topscroll + .tscroll { margin-top: 2px; }
 .cp-pg { font-size: 14px; font-weight: 700; min-width: 110px; max-width: 130px; margin-top: 0; }
+/* 09/12: correção do local da instalação e do valor do desconto (coordenação e financeiro) */
+.cp-inst { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.cp-il { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--fg); max-width: 190px; }
+.cp-dvl { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+.cp-dvl .cp-pg { min-width: 80px; max-width: 96px; }
+.vtab tr.cpp .cp-il { background: #ffffff; color: #111111; }
 .vtab tr.vok td { background: var(--navy-2); color: var(--on-navy); } .vtab tr.vok a { color: var(--on-navy); } .vtab tr.vok .pill { background: var(--on-navy); color: var(--navy-2); }
 .vtab tr.reat:not(.aguard) td { background: var(--gain-dk); color: #ffffff; } .vtab tr.reat:not(.aguard) a { color: #ffffff; } .vtab tr.reat:not(.aguard) .pill { background: #ffffff; color: var(--gain-dk); }
 .vtab tr.reat.aguard td { background: transparent; color: var(--gain); font-weight: 600; } .vtab tr.reat.aguard td:first-child { box-shadow: none; } .vtab tr.reat.aguard a { color: var(--gain); }
