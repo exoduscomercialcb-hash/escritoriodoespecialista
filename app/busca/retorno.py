@@ -613,9 +613,16 @@ def rodar(entrada: Entrada) -> Saida:
         if kk.endswith("|"): continue
         if kk not in CMP or str(CMP[kk].get("enviado")) < str(c.get("enviado")): CMP[kk] = c
     ADES = []
+    # ADAPTAÇÃO (10/12): quando o Power CRM não responde (10/12, busca das 16h), a cotação de cada adesão sumia: a vendedora
+    # interna (vs) ficava sem nenhuma adesão (Nalva e Camila zeradas em outubro) e mensalidade/desconto vazios. Sem Power CRM,
+    # vale a cotação da busca anterior para a mesma adesão (mês + placa, ou chassi).
+    PC_ANT = {(a.get("m"), pl_(a.get("pl")) or a.get("ch")): a for a in (OLD.get("ades") or [])
+              if isinstance(a, dict) and (a.get("cot") or a.get("vs"))} if COT is None else {}
     for k in LIVE:
         for x in ATIV[k]:
             cv = str(x["codigo_veiculo"]); q = QM.get(cv) or {}; de = DET.get(cv) or {}
+            a0 = PC_ANT.get((k, pl_(x.get("placa")) or pl_(x.get("chassi") or de.get("chassi")))) if not q and PC_ANT else None
+            if a0: q = {"n": a0.get("n"), "tel": a0.get("tel"), "cota": a0.get("cota"), "dv": a0.get("dv"), "vs": a0.get("vs")}
             r_ = VALR.get(cv) if k in VALMA else None
             c_ = dia(x.get("data_contrato")); br_ = lambda s: "/".join(reversed(s.split("-"))) if s else ""
             if r_ is None: bol, venc = ("Em validação" if k not in VALMS else ""), ""
