@@ -720,15 +720,15 @@ def test_coordenacao_corrige_local_e_desconto_da_instalacao(servidor_com_dados, 
     ctx.close()
 
 
-def test_lagos_ate_novembro_desconta_sempre_50_e_a_correcao_vale_a_partir_de_dezembro(tmp_path, navegador):
-    """09/12 (Rafael): nas adesões de novembro, instalação cobrada na Região dos Lagos (base ou residência) desconta
-    R$ 50, mesmo com valor corrigido à mão; a correção do valor só vale a partir das adesões de dezembro. Inventados."""
+def test_lagos_desconta_50_por_padrao_e_a_correcao_a_mao_vale_tambem_em_novembro(tmp_path, navegador):
+    """10/12 (Rafael): na Região dos Lagos o padrão é R$ 50 (base ou residência), também em novembro; se o financeiro
+    precisar, a correção à mão do valor vale em qualquer mês, inclusive novembro. Dados inventados."""
     pacote = dict(PACOTE_ALL, meses_ad=["2026-11", "2026-12"],
                   series={"ALL|equipe": {"base": [3, 4, 4], "ad": [1, 1], "va": [0, 0]},
                           "LUA|equipe": {"base": [3, 4, 4], "ad": [1, 1], "va": [0, 0]}},
-                  ades=[{"m": m, "t": "LUA", "esp": "Especialista Inventado", "n": "Associado Lagos Inventado",
-                         "pl": pl, "dc": dc, "inst": "R", "cid": "Rio das Ostras"}
-                        for m, pl, dc in (("2026-11", "TST4D01", "10/11/2026"), ("2026-12", "TST4D02", "02/12/2026"))])
+                  ades=[{"m": "2026-11", "t": "LUA", "esp": "Especialista Inventado", "n": f"Associado Lagos {i}",
+                         "pl": pl, "dc": "10/11/2026", "inst": "R", "cid": "Rio das Ostras"}
+                        for i, pl in ((1, "TST4D01"), (2, "TST4D02"))])
 
     def preparar(s):
         guardar(s, "all", pacote, "importacao")
@@ -736,25 +736,19 @@ def test_lagos_ate_novembro_desconta_sempre_50_e_a_correcao_vale_a_partir_de_dez
         ctx, pg, erros = _pagina(navegador, 1600)
         pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
         pg.wait_for_load_state("networkidle")
-        for mes, pl in (("2026-11", "TST4D01"), ("2026-12", "TST4D02")):
-            r = pg.evaluate(f"""() => fetch('/api/banco/comp/{mes}', {{method: 'PUT',
-                headers: {{'Content-Type': 'application/json'}},
-                body: JSON.stringify({{{pl}: {{pg: 300, dv: 100}}}})}}).then(r => r.status)""")
-            assert r == 200, r
+        r = pg.evaluate("""() => fetch('/api/banco/comp/2026-11', {method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({TST4D01: {pg: 300}, TST4D02: {pg: 300, dv: 80}})}).then(r => r.status)""")
+        assert r == 200, r
         pg.reload()
         pg.click('#home [data-go="cp"]')
-        stat = lambda nome: pg.locator("#cpStats .stat", has=pg.locator(f'span:text-is("{nome}")')).locator("b")  # noqa: E731
-        # dezembro (mês aberto): a correção à mão vale
-        expect(stat("Desconto instalação do rastreador")).to_have_text("1 · −R$\xa0100,00")
-        expect(stat("Total a receber")).to_have_text("R$\xa0200,00")
-        expect(pg.locator('#cpList input[data-dv="TST4D02"]')).to_have_value("100,00")
-        # novembro: R$ 50 fixo, sem campo de valor, mesmo com 100 gravado
         pg.select_option("#cpMes", "2026-11")
-        expect(stat("Desconto instalação do rastreador")).to_have_text("1 · −R$\xa050,00")
-        expect(stat("Total a receber")).to_have_text("R$\xa0250,00")
-        expect(pg.locator('#cpList input[data-dv="TST4D01"]')).to_have_count(0)
-        linha = pg.locator("#cpList tr", has=pg.locator('input[data-sel="TST4D01"]'))
-        expect(linha).to_contain_text("Região dos Lagos até novembro: desconto fixo de R$ 50")
+        stat = lambda nome: pg.locator("#cpStats .stat", has=pg.locator(f'span:text-is("{nome}")')).locator("b")  # noqa: E731
+        # TST4D01: residência na Região dos Lagos, sem correção = R$ 50; TST4D02: corrigido à mão para R$ 80
+        expect(stat("Desconto instalação do rastreador")).to_have_text("2 · −R$\xa0130,00")
+        expect(stat("Total a receber")).to_have_text("R$\xa0470,00")
+        expect(pg.locator('#cpList input[data-dv="TST4D01"]')).to_have_attribute("placeholder", "50,00")
+        expect(pg.locator('#cpList input[data-dv="TST4D02"]')).to_have_value("80,00")
         assert not erros, erros
         ctx.close()
 
