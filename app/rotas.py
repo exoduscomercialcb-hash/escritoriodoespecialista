@@ -27,6 +27,15 @@ ESTATICOS = Path(__file__).parent / "static"
 PAGINA = ESTATICOS / "escritorio.html"
 PAGINA_CARDS = Path(__file__).parent / "paginas" / "cards.html"  # gerada da página atual (ver AGENTS.md)
 RTCFG_PADRAO = (Path(__file__).parent / "paginas" / "rtcfg_padrao.json").read_text(encoding="utf-8")
+# 10/12 (Rafael): o envio de prints de outubro foi reaberto. O prazo de cada mês vem do rtcfg importado do sistema atual;
+# os meses daqui ficam sem prazo (a página deixa enviar). Para fechar de novo, tire o mês desta lista.
+PRINTS_REABERTOS = {"2026-10"}
+
+
+def _rtcfg_da_pagina(rtcfg) -> str:
+    cfg = json.loads(RTCFG_PADRAO) if rtcfg is None else dict(rtcfg)
+    cfg["prazos"] = {m: p for m, p in (cfg.get("prazos") or {}).items() if m not in PRINTS_REABERTOS}
+    return _bloco_json(cfg)
 # A página dos cards carrega a biblioteca de PDF (jsdelivr), as fontes do Google e envia prints e comprovantes pelo
 # Apps Script do Google; desenha com estilos dentro do HTML. Só esses endereços ficam liberados.
 CSP_CARDS = ("default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; "
@@ -92,7 +101,7 @@ def escritorio(db: Session = Depends(banco), p: Pessoa | None = Depends(pessoa_l
         return RedirectResponse("/", status_code=303)
     rtcfg = ler_pacote(db, "rtcfg")
     html = (PAGINA_CARDS.read_text(encoding="utf-8")
-            .replace("__RTCFG__", _bloco_json(rtcfg) if rtcfg is not None else RTCFG_PADRAO)
+            .replace("__RTCFG__", _rtcfg_da_pagina(rtcfg))
             .replace("__MOTIVOS__", _bloco_json(ler_pacote(db, "motivos"))))
     return HTMLResponse(html, headers={"Content-Security-Policy": CSP_CARDS})
 
