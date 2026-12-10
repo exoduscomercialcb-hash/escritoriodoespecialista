@@ -281,7 +281,11 @@ def aplicar_lote(Sessao, google: ClienteGoogle, planilha: str) -> dict:
                 saida.append([aid, "sem mensagem de inadimplência para o associado", "", "", agora_iso])
                 continue
             eqs = equipes.get(N(v["lider"]), set())
-            candidatos = [c for c in listas.get(mes, []) if not eqs or N(c.get("t")) in eqs]
+            if not eqs:  # sem a equipe do líder, nunca a lista inteira (dados de outra equipe no registro dele)
+                n["fora"] += 1
+                saida.append([aid, "equipe do líder não encontrada no cadastro", "", "", agora_iso])
+                continue
+            candidatos = [c for c in listas.get(mes, []) if N(c.get("t")) in eqs]
             achado = achar_na_lista(v["associado"], v["placa"], candidatos)
             existentes = por_arquivo.get(aid, [])
             if any(str(docs[d]["p"][k].get("conf") or "") not in POR_PESSOA for d, k in existentes):
