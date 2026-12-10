@@ -270,6 +270,28 @@ def test_sem_power_crm_a_adesao_mantem_a_cidade_da_busca_anterior():
     assert a102["cid"] == "Rio das Ostras" and a102["inst"] == "R"
 
 
+def test_sem_power_crm_a_adesao_mantem_a_cotacao_e_a_vendedora_interna_da_busca_anterior():
+    """10/12: com o Power CRM fora do ar, as adesões perdiam a cotação e a vendedora interna ficava zerada no mês."""
+    old = old_minimo()
+    old["ades"] = [{"m": "2026-10", "pl": "ABC1D24", "cot": True, "n": "Associado Inventado Dois", "tel": "(21) 90000-0102",
+                    "cota": 150.0, "dv": 15.0, "vs": "VENDEDORA INVENTADA"}]
+    e = entrada(powercrm=None, old=old)
+    e.especialistas.append(dict(copy.deepcopy(VENDEDORA), ld=dict(VENDEDORA["ld"], cart=ESP_UM)))
+    s = rodar(e)
+    a102 = next(a for a in s.pacotes["all"]["ades"] if a["pl"] == "ABC1D24")
+    assert (a102["vs"], a102["cota"], a102["dv"], a102["cot"]) == ("VENDEDORA INVENTADA", 150.0, 15.0, True)
+    assert a102["esp"] == "Vendedora Inventada"                       # visão geral: aparece a vendedora interna
+    assert s.pacotes["e:VENDEDORA INVENTADA"]["series"]["VI|equipe"]["ad"] == [0, 1, 0]
+
+
+def test_com_power_crm_a_cotacao_anterior_nao_e_usada():
+    old = old_minimo()
+    old["ades"] = [{"m": "2026-10", "pl": "ABC1D24", "cot": True, "cota": 999.0, "dv": 99.0, "vs": "VENDEDORA INVENTADA"}]
+    s = rodar(entrada(old=old))
+    a102 = next(a for a in s.pacotes["all"]["ades"] if a["pl"] == "ABC1D24")
+    assert a102["cot"] is False and a102["cota"] is None and "vs" not in a102   # o Power CRM respondeu e não tem cotação dela
+
+
 def test_nao_altera_o_estado_anterior_recebido():
     old = old_minimo()
     antes = copy.deepcopy(old)
