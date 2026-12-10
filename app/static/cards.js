@@ -1190,6 +1190,8 @@ function cpCalc(r) {
   // e o valor do desconto (dv); sem a correção, vale o que veio dos atendimentos do SGA e a tabela (base, residência, Lagos)
   const il = CP_IL[mk.il] ? mk.il : '', inst = il ? (il === 'S' ? '' : il) : (r.inst || '');
   const dv = mk.dv != null && mk.dv !== '' && isFinite(+mk.dv) ? Math.max(0, +mk.dv) : null;
+  // 10/12 (Rafael): Região dos Lagos desconta R$ 50 por padrão (base ou residência), também nas adesões de novembro;
+  // a correção à mão do local e do valor vale em qualquer mês, inclusive novembro ("uma coisa não exclui a outra")
   const lagos = isLagos(r), dauto = inst ? (lagos ? LAGOS_VAL : INST_VAL[inst]) : 0, dcheio = inst ? (dv != null ? dv : dauto) : 0, desc = !nc ? dcheio : 0;
   const vc = r.cp && r.cp.v != null && r.cp.v !== '' ? +r.cp.v : null;   // valor informado no comprovante
   const pg = mk.pg != null && mk.pg !== '' ? +mk.pg : null;                // valor lançado como pago pelo financeiro/coordenação

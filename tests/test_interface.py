@@ -720,6 +720,39 @@ def test_coordenacao_corrige_local_e_desconto_da_instalacao(servidor_com_dados, 
     ctx.close()
 
 
+def test_lagos_desconta_50_por_padrao_e_a_correcao_a_mao_vale_tambem_em_novembro(tmp_path, navegador):
+    """10/12 (Rafael): na Região dos Lagos o padrão é R$ 50 (base ou residência), também em novembro; se o financeiro
+    precisar, a correção à mão do valor vale em qualquer mês, inclusive novembro. Dados inventados."""
+    pacote = dict(PACOTE_ALL, meses_ad=["2026-11", "2026-12"],
+                  series={"ALL|equipe": {"base": [3, 4, 4], "ad": [1, 1], "va": [0, 0]},
+                          "LUA|equipe": {"base": [3, 4, 4], "ad": [1, 1], "va": [0, 0]}},
+                  ades=[{"m": "2026-11", "t": "LUA", "esp": "Especialista Inventado", "n": f"Associado Lagos {i}",
+                         "pl": pl, "dc": "10/11/2026", "inst": "R", "cid": "Rio das Ostras"}
+                        for i, pl in ((1, "TST4D01"), (2, "TST4D02"))])
+
+    def preparar(s):
+        guardar(s, "all", pacote, "importacao")
+    with _subir_servidor(tmp_path / "teste.db", preparar) as url:
+        ctx, pg, erros = _pagina(navegador, 1600)
+        pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+        pg.wait_for_load_state("networkidle")
+        r = pg.evaluate("""() => fetch('/api/banco/comp/2026-11', {method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({TST4D01: {pg: 300}, TST4D02: {pg: 300, dv: 80}})}).then(r => r.status)""")
+        assert r == 200, r
+        pg.reload()
+        pg.click('#home [data-go="cp"]')
+        pg.select_option("#cpMes", "2026-11")
+        stat = lambda nome: pg.locator("#cpStats .stat", has=pg.locator(f'span:text-is("{nome}")')).locator("b")  # noqa: E731
+        # TST4D01: residência na Região dos Lagos, sem correção = R$ 50; TST4D02: corrigido à mão para R$ 80
+        expect(stat("Desconto instalação do rastreador")).to_have_text("2 · −R$\xa0130,00")
+        expect(stat("Total a receber")).to_have_text("R$\xa0470,00")
+        expect(pg.locator('#cpList input[data-dv="TST4D01"]')).to_have_attribute("placeholder", "50,00")
+        expect(pg.locator('#cpList input[data-dv="TST4D02"]')).to_have_value("80,00")
+        assert not erros, erros
+        ctx.close()
+
+
 def test_card_mostra_comprovantes_que_nao_acharam_a_adesao(tmp_path, navegador):
     """06/12: a gestão vê no card os comprovantes cuja placa não está nas adesões (dados inventados)."""
     def preparar(s):
