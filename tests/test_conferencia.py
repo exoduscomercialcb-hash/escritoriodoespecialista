@@ -144,10 +144,11 @@ def test_lote_de_prints_antigos_conta_quem_enviou_a_mensagem(app, db):
             ["ArquivoSemMsg0003", "2026-10", "Lider Inventado", "Associado Inventado Um", "", "nao", ""],
             ["ArquivoOutraEq004", "2026-10", "Lider Inventado", "", "TST9Z99", "sim", ""],
             ["ArquivoSoNome0005", "2026-10", "Lider Inventado", "Maria", "", "sim", ""],
-            ["ArquivoDaGestao01", "2026-10", "Lider Inventado", "", "TST1A23", "sim", ""]]
+            ["ArquivoDaGestao01", "2026-10", "Lider Inventado", "", "TST1A23", "sim", ""],
+            ["ArquivoSemEquipe6", "2026-10", "Lider Sem Cadastro", "", "TST9Z99", "sim", ""]]
     g = PlanilhaFalsa(**{cf.ABA_PL: lote})
     n = cf.aplicar_lote(app.state.Sessao, g, "planilha")
-    assert n == {"reativados": 2, "fora": 2, "sem_mensagem": 1, "da_gestao": 1}
+    assert n == {"reativados": 2, "fora": 3, "sem_mensagem": 1, "da_gestao": 1}
     res = {l[0]: l[1] for l in g.abas[cf.ABA_PLR][1:]}
     assert res["ArquivoPlaca00001"] == res["ArquivoNome000002"] == "reativado"
     assert res["ArquivoOutraEq004"] == res["ArquivoSoNome0005"] == "não está na lista do mês"
@@ -157,7 +158,8 @@ def test_lote_de_prints_antigos_conta_quem_enviou_a_mensagem(app, db):
     assert p["dArquivoPlaca00001"]["at"] == 1793419980000 and p["dArquivoPlaca00001"]["conf"] == "Claude (lote)"
     assert p["dArquivoNome000002"]["pl"] == "TST2B34" and p["dArquivoNome000002"]["t"] == "Lua"
     assert p["dArquivoDaGestao01"]["res"] == "Não conta"
-    assert "dArquivoSemMsg0003" not in p and "dArquivoOutraEq004" not in p
+    assert "dArquivoSemMsg0003" not in p and "dArquivoOutraEq004" not in p and "dArquivoSemEquipe6" not in p
+    assert res["ArquivoSemEquipe6"] == "equipe do líder não encontrada no cadastro"
     # a busca recebe as duas reativações
     from app.reativacao import confirmadas
     assert sorted(r["pl"] for r in confirmadas(db)) == ["TST1A23", "TST2B34"]
