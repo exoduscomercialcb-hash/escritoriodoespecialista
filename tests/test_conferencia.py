@@ -126,6 +126,53 @@ def test_prints_fila_e_resultado(app, db):
                                                                       "fila": 0}
 
 
+def test_lote_de_prints_antigos_conta_quem_enviou_a_mensagem(app, db):
+    """10/12: print antigo com mensagem de inadimplência enviada + associado na lista da equipe = Reativado (sem
+    conferir pagamento no print); o que a gestão conferiu no card não muda; aplicar de novo não regrava."""
+    _preparar(db)  # Lider Inventado é da equipe Lua
+    guardar(db, "rt_lista:2026-10", {"mes": "2026-10", "linhas": [
+        {"n": "ASSOCIADO INVENTADO UM", "pl": "TST1A23", "t": "Lua", "tel": "(21)9"},
+        {"n": "MARIA INVENTADA DA SILVA", "pl": "TST2B34", "t": "Lua", "tel": ""},
+        {"n": "ASSOCIADO OUTRA EQUIPE", "pl": "TST9Z99", "t": "Elite", "tel": ""}]}, "painel")
+    bp._gravar(db, "reativ", "drive-2026-10", {"p": {
+        "dArquivoDaGestao01": {"id": "ArquivoDaGestao01", "drive": "ArquivoDaGestao01", "esp": "Lider Inventado",
+                               "mes": "2026-10", "res": "Não conta", "conf": "Coordenadora Inventada"}}}, None)
+    db.commit()
+    lote = [cf.TIT_PL,
+            ["ArquivoPlaca00001", "2026-10", "Lider Inventado", "", "TST1A23", "sim", "31/10/2026 01:13"],
+            ["ArquivoNome000002", "2026-10", "Lider Inventado", "Maria Inventada", "", "sim", ""],
+            ["ArquivoSemMsg0003", "2026-10", "Lider Inventado", "Associado Inventado Um", "", "nao", ""],
+            ["ArquivoOutraEq004", "2026-10", "Lider Inventado", "", "TST9Z99", "sim", ""],
+            ["ArquivoSoNome0005", "2026-10", "Lider Inventado", "Maria", "", "sim", ""],
+            ["ArquivoDaGestao01", "2026-10", "Lider Inventado", "", "TST1A23", "sim", ""]]
+    g = PlanilhaFalsa(**{cf.ABA_PL: lote})
+    n = cf.aplicar_lote(app.state.Sessao, g, "planilha")
+    assert n == {"reativados": 2, "fora": 2, "sem_mensagem": 1, "da_gestao": 1}
+    res = {l[0]: l[1] for l in g.abas[cf.ABA_PLR][1:]}
+    assert res["ArquivoPlaca00001"] == res["ArquivoNome000002"] == "reativado"
+    assert res["ArquivoOutraEq004"] == res["ArquivoSoNome0005"] == "não está na lista do mês"
+    db.expire_all()
+    p = bp.ler(db, "reativ", "drive-2026-10")["p"]
+    assert p["dArquivoPlaca00001"]["res"] == "Reativado" and p["dArquivoPlaca00001"]["pl"] == "TST1A23"
+    assert p["dArquivoPlaca00001"]["at"] == 1793419980000 and p["dArquivoPlaca00001"]["conf"] == "Claude (lote)"
+    assert p["dArquivoNome000002"]["pl"] == "TST2B34" and p["dArquivoNome000002"]["t"] == "Lua"
+    assert p["dArquivoDaGestao01"]["res"] == "Não conta"
+    assert "dArquivoSemMsg0003" not in p and "dArquivoOutraEq004" not in p
+    # a busca recebe as duas reativações
+    from app.reativacao import confirmadas
+    assert sorted(r["pl"] for r in confirmadas(db)) == ["TST1A23", "TST2B34"]
+    # de novo: nada é regravado
+    antes = bp.ler(db, "reativ", "drive-2026-10")
+    cf.aplicar_lote(app.state.Sessao, g, "planilha")
+    db.expire_all()
+    assert bp.ler(db, "reativ", "drive-2026-10") == antes
+
+
+def test_lote_sem_linhas_nao_escreve(app, db):
+    g = PlanilhaFalsa()
+    assert cf.aplicar_lote(app.state.Sessao, g, "planilha")["reativados"] == 0 and cf.ABA_PLR not in g.abas
+
+
 def test_escrever_na_planilha_explica_a_permissao():
     import pytest
     from app.fontes.google import GoogleErro

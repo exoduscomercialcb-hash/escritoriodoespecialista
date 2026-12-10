@@ -232,13 +232,18 @@ def atualizar_prints(Sessao, cfg: Config, http=None, *, pessoa_id: int | None = 
                 if indice != indice_anterior:
                     guardar(db, INDICE, indice, "drive")
                 db.commit()
-                conferencia = None
+                conferencia, lote = None, ""
                 if cfg.planilha_conferencia:  # 06/12: conferência pelo Claude da conversa (app/conferencia.py)
                     from .conferencia import erro_texto, sincronizar_prints
                     try:
                         conferencia = sincronizar_prints(Sessao, cliente, cfg.planilha_conferencia)
                     except GoogleErro as e:
                         conferencia = {"erro": erro_texto(e)}
+                    from .conferencia import aplicar_lote, texto_lote
+                    try:  # 10/12: prints antigos lidos pelo Claude (aba prints_lote)
+                        lote = texto_lote(aplicar_lote(Sessao, cliente, cfg.planilha_conferencia))
+                    except GoogleErro as e:
+                        lote = f" Lote de prints não aplicado ({e})."
             except GoogleErro as e:
                 db.rollback()
                 return concluir(db, a, False, f"Google: {e}. Nada foi gravado.")
@@ -257,6 +262,7 @@ def atualizar_prints(Sessao, cfg: Config, http=None, *, pessoa_id: int | None = 
             if conferencia is not None:
                 from .conferencia import texto as texto_conferencia
                 texto += conferencia["erro"] if "erro" in conferencia else texto_conferencia(conferencia, "prints")
+            texto += lote
             return concluir(db, a, True, texto)
     finally:
         _uma_de_cada_vez.release()

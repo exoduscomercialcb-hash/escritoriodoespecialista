@@ -199,3 +199,128 @@ def texto(n: dict, tipo: str) -> str:
 
 def erro_texto(e: GoogleErro) -> str:
     return f" Planilha da conferência não atualizada ({e})."
+
+
+# ---------------------------------------------------------------- lote de prints antigos (10/12)
+# Pedido do Rafael (10/12): o print só prova que o especialista ENVIOU ao associado a mensagem de inadimplência que o
+# financeiro pediu; não se confere pagamento no print. Se o associado está na lista de reativação do mês (da equipe de
+# quem enviou), vira "Reativado" e a busca confere o boleto seguinte (pago o 1º = reativado; o 2º = validada).
+# Os prints de outubro enviados antes da virada (25/11) não passam pela fila: o Claude lê cada um e escreve na aba
+# prints_lote; o servidor aplica e devolve o que aconteceu com cada linha em prints_lote_resultado.
+ABA_PL, ABA_PLR = "prints_lote", "prints_lote_resultado"
+TIT_PL = ["arquivo_id", "mes", "lider", "associado", "placa", "mensagem_enviada", "enviado_em"]
+TIT_PLR = ["arquivo_id", "situacao", "associado_da_lista", "placa_da_lista", "aplicado_em"]
+POR_PESSOA = ("", "Claude", "Claude (lote)")  # quem conferiu; outro nome = a gestão conferiu no card e vale
+
+
+def _ms(valor) -> int | None:
+    from .prints import _ms as ms  # aqui dentro: prints importa este módulo na leitura
+    return ms(valor)
+
+
+def _equipes_de(db: Session) -> dict[str, set[str]]:
+    saida: dict[str, set[str]] = {}
+    for c in chaves(db, "esp:"):
+        e = ler(db, c) or {}
+        eqs = {N(t) for t in (e.get("eqs") or []) if t}
+        if eqs:
+            saida.setdefault(c[4:], set()).update(eqs)
+            saida.setdefault(N(e.get("nome")), set()).update(eqs)
+    return saida
+
+
+def _palavras(nome) -> list[str]:
+    return [p for p in re.sub(r"[^A-Z ]", " ", N(nome)).split() if len(p) > 2]
+
+
+def achar_na_lista(associado: str, placa: str, candidatos: list[dict]) -> dict | None:
+    """Placa igual; senão o nome: igual, ou todas as palavras (2 ou mais) do nome do print no nome da lista, e um só
+    candidato. Só o primeiro nome nunca basta."""
+    pl = re.sub(r"[^A-Z0-9]", "", N(placa))
+    if pl:
+        achado = next((c for c in candidatos if c.get("pl") == pl), None)
+        if achado:
+            return achado
+    nome = _palavras(associado)
+    if len(nome) < 2:
+        return None
+    iguais = [c for c in candidatos if _palavras(c.get("n")) == nome]
+    if len(iguais) == 1:
+        return iguais[0]
+    contem = [c for c in candidatos if set(nome) <= set(_palavras(c.get("n")))]
+    return contem[0] if len(contem) == 1 else None
+
+
+def aplicar_lote(Sessao, google: ClienteGoogle, planilha: str) -> dict:
+    """Aplica a aba prints_lote: cada print com mensagem enviada e associado da lista do mês vira um registro
+    "Reativado" em reativ/drive-<mês> (ou atualiza o registro que já tem esse arquivo, se a gestão não conferiu)."""
+    linhas = google.valores(planilha, f"'{ABA_PL}'!A:{chr(64 + len(TIT_PL))}")
+    n = {"reativados": 0, "fora": 0, "sem_mensagem": 0, "da_gestao": 0}
+    if len(linhas) < 2:
+        return n
+    agora_iso = agora().isoformat()
+    saida = [TIT_PLR]
+    with Sessao() as db:
+        listas = {c[len(PREFIXO):]: (ler(db, c) or {}).get("linhas") or [] for c in chaves(db, PREFIXO)}
+        equipes = _equipes_de(db)
+        docs = {d["id"]: (d["data"] if isinstance(d["data"], dict) else {})
+                for d in bp.listar(db, "reativ", limite=100_000)}
+        por_arquivo = {}
+        for doc_id, dados in docs.items():
+            for k, r in (dados.get("p") or {}).items():
+                if isinstance(r, dict) and r.get("drive"):
+                    por_arquivo.setdefault(str(r["drive"]), []).append((doc_id, k))
+        mudaram = set()
+        for linha in linhas[1:]:
+            v = {t: (str(linha[i]).strip() if i < len(linha) else "") for i, t in enumerate(TIT_PL)}
+            aid, mes = v["arquivo_id"], v["mes"]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", aid) or not re.fullmatch(r"\d{4}-\d{2}", mes):
+                continue
+            if N(v["mensagem_enviada"]).lower() not in ("sim", "s"):
+                n["sem_mensagem"] += 1
+                saida.append([aid, "sem mensagem de inadimplência para o associado", "", "", agora_iso])
+                continue
+            eqs = equipes.get(N(v["lider"]), set())
+            candidatos = [c for c in listas.get(mes, []) if not eqs or N(c.get("t")) in eqs]
+            achado = achar_na_lista(v["associado"], v["placa"], candidatos)
+            existentes = por_arquivo.get(aid, [])
+            if any(str(docs[d]["p"][k].get("conf") or "") not in POR_PESSOA for d, k in existentes):
+                n["da_gestao"] += 1
+                saida.append([aid, "já conferido pela gestão no card (não mudou)", "", "", agora_iso])
+                continue
+            if achado is None:
+                n["fora"] += 1
+                saida.append([aid, "não está na lista do mês" if mes in listas else "mês sem lista de reativação",
+                              "", "", agora_iso])
+                continue
+            campos = {"res": REATIVADO, "assoc": achado["n"], "pl": achado["pl"], "tel": achado.get("tel") or "",
+                      "t": achado.get("t") or "", "conf": "Claude (lote)", "confat": agora_iso,
+                      "nome_print": v["associado"][:120]}
+            if not existentes:
+                doc_id = "drive-" + mes
+                dados = docs.setdefault(doc_id, {})
+                if not isinstance(dados.get("p"), dict):
+                    dados["p"] = {}
+                dados["p"]["d" + aid] = {"id": aid, "drive": aid, "url": "/api/print/" + aid, "esp": v["lider"],
+                                         "mes": mes, "at": _ms(v["enviado_em"]) or int(agora().timestamp() * 1000),
+                                         "nota": ""}
+                existentes = [(doc_id, "d" + aid)]
+                por_arquivo[aid] = existentes
+            for d, k in existentes:
+                r = docs[d]["p"][k]
+                if r.get("res") == REATIVADO and r.get("pl") == achado["pl"]:
+                    continue  # já aplicado numa leitura anterior: não regrava
+                docs[d]["p"][k] = dict(r, **campos)
+                mudaram.add(d)
+            n["reativados"] += 1
+            saida.append([aid, "reativado", achado["n"], achado["pl"], agora_iso])
+        for d in mudaram:
+            bp._gravar(db, "reativ", d, docs[d], None)
+        db.commit()
+    google.escrever(planilha, ABA_PLR, saida)
+    return n
+
+
+def texto_lote(n: dict) -> str:
+    return (f" Lote de prints: {n['reativados']} reativado(s), {n['fora']} fora da lista, "
+            f"{n['sem_mensagem']} sem mensagem, {n['da_gestao']} já conferido(s) pela gestão.")
