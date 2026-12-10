@@ -261,6 +261,15 @@ def test_sem_power_crm_mantem_os_descontos_anteriores():
     assert any("descontos não recalculados" in x for x in _linhas(registro))
 
 
+def test_sem_power_crm_a_adesao_mantem_a_cidade_da_busca_anterior():
+    """10/12: com o Power CRM fora do ar, as adesões perdiam a cidade e a Região dos Lagos virava residência R$ 100."""
+    old = old_minimo()
+    old["ades"] = [{"m": "2026-10", "pl": "ABC1D24", "cid": "Rio das Ostras"}]
+    s = rodar(entrada(powercrm=None, old=old))
+    a102 = next(a for a in s.pacotes["all"]["ades"] if a["pl"] == "ABC1D24")
+    assert a102["cid"] == "Rio das Ostras" and a102["inst"] == "R"
+
+
 def test_nao_altera_o_estado_anterior_recebido():
     old = old_minimo()
     antes = copy.deepcopy(old)

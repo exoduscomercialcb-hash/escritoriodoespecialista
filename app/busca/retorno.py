@@ -567,6 +567,10 @@ def rodar(entrada: Entrada) -> Saida:
     TARDIO = []   # ADAPTAÇÃO: motivo do bloqueio do SGA no trecho final (opcional), se houver
     INST_ANT = {(a.get("m"), pl_(a.get("pl")) or a.get("ch")): (a["inst"], a.get("instd"), a.get("instst"))
                 for a in (OLD.get("ades") or []) if isinstance(a, dict) and a.get("inst")}
+    # ADAPTAÇÃO (10/12): a cidade do associado vem da cotação do Power CRM; quando o Power CRM não responde (09-10/12: 3 buscas
+    # seguidas), a adesão ficava sem cidade e a Região dos Lagos virava residência R$ 100. Sem cidade nova, vale a da busca anterior.
+    CID_ANT = {(a.get("m"), pl_(a.get("pl")) or a.get("ch")): a["cid"]
+               for a in (OLD.get("ades") or []) if isinstance(a, dict) and a.get("cid")}
     CMS = [k for k in LIVE if k >= COMP_DESDE]
     STA = {}   # ADAPTAÇÃO: definido também fora do if, para a retirada (abaixo) reaproveitar a lista já lida
     if CMS:
@@ -630,6 +634,7 @@ def rodar(entrada: Entrada) -> Saida:
                 a_ = ADES[-1]; plx = pl_(x.get("placa")); chx = pl_(x.get("chassi") or de.get("chassi"))
                 if not plx and chx: a_["ch"] = chx
                 if q.get("cid"): a_["cid"] = tc2(q["cid"])                         # cidade do associado (Power CRM): Região dos Lagos desconta R$ 50 do rastreador
+                elif CID_ANT.get((k, plx or chx)): a_["cid"] = CID_ANT[(k, plx or chx)]   # ADAPTAÇÃO: ver CID_ANT
                 ins = INST.get(plx) if plx else None
                 ins = ins or INST.get("cv" + cv)
                 ant = INST_ANT.get((k, plx or chx)) if TARDIO and not ins else None   # ADAPTAÇÃO: ver TARDIO
