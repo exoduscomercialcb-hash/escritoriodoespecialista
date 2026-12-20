@@ -141,6 +141,20 @@
             <div id="metaResultado" role="status"></div>
           </div>
         </details>
+        <details class="adm-box" id="boxPortal" hidden>
+          <summary>Portal Comercial</summary>
+          <div class="box-in">
+            <p class="legend">O card <b>Portal Comercial</b> do menu principal mostra a página que você mantém no Claude. Para trocar a versão do escritório: abra o portal no Claude, baixe o arquivo e envie aqui o <b>.html</b> (e, se tiver, o PDF do regulamento, com o mesmo nome que a página usa). Enviar de novo troca a versão. Só quem entrou no escritório consegue abrir.</p>
+            <div id="portalSituacao"></div>
+            <form class="row" id="portalForm">
+              <label class="btn">Escolher arquivos<input type="file" id="portalArquivos" accept=".html,.htm,.pdf,.png,.jpg,.jpeg,.webp,.gif" multiple hidden></label>
+              <span class="hint" id="portalNome"></span>
+              <button class="primary" type="submit" id="portalEnviar">Enviar</button>
+              <a class="btn" href="/portal/" target="_blank" rel="noopener">Abrir o portal</a>
+            </form>
+            <div id="portalResultado" role="status"></div>
+          </div>
+        </details>
         <h2 class="adm-h">Histórico</h2>
         <div class="tscroll"><table class="vtab" id="atuHistorico"></table></div>
         <details class="adm-box" id="boxSistemaAtual">

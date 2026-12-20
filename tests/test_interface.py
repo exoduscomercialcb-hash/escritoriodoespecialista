@@ -866,3 +866,41 @@ def test_admin_ve_a_pagina_como_o_especialista(servidor_com_tokens, navegador):
     assert pg.locator("#verComo").count() == 0
     assert not erros, erros
     ctx.close()
+
+
+# ---------------------------------------------------------------- Portal Comercial dentro do escritório (20/12)
+
+def test_portal_comercial_enviado_no_painel_abre_pelo_menu(tmp_path, navegador):
+    """O administrador envia o .html do portal (inventado) e ele abre no card do menu, num quadro, com o Menu principal."""
+    pagina = ("<!doctype html><html><head><meta charset='utf-8'><title>Portal</title></head><body>"
+              "<h1 id='t'>Portal Inventado</h1><a id='fora' href='https://exemplo.com.br/video'>Video</a>"
+              "<script>window.storage.set('nota', 'oi').then(() => window.storage.get('nota')).then(r => {"
+              "document.getElementById('t').textContent += ' rodando ' + r.value; })</script>"
+              "</body></html>").encode()
+    with _subir_servidor(tmp_path / "teste.db", lambda s: None) as url:
+        ctx, pg, erros = _pagina(navegador, 390)
+        pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+        expect(pg.locator('#home [data-go="pc"] h3')).to_have_text("Portal Comercial")
+        pg.click('#home a[data-painel="1"]')
+        pg.click('[data-adm="atu"]')
+        pg.click("#boxPortal summary")
+        expect(pg.locator("#portalSituacao")).to_contain_text("Nenhum arquivo enviado ainda")
+        pg.set_input_files("#portalArquivos", files=[{"name": "Portal Comercial.html", "buffer": pagina,
+                                                      "mimeType": "text/html"}])
+        pg.click("#portalEnviar")
+        expect(pg.locator("#portalResultado .ok-msg")).to_contain_text("Portal Comercial atualizado")
+        expect(pg.locator("#portalSituacao")).to_contain_text("página do portal")
+        assert _sem_rolagem_lateral(pg)
+        pg.goto(url + "/escritorio")
+        pg.click('#home [data-go="pc"]')
+        expect(pg.locator("#coverTitle")).to_have_text("Portal Comercial")
+        expect(pg.frame_locator("#pcFrame").locator("#t")).to_have_text("Portal Inventado rodando oi")
+        # link para outro site abre em outra aba (o site recusaria abrir dentro do quadro)
+        quadro = pg.frame_locator("#pcFrame")
+        quadro.locator("#fora").dispatch_event("click")
+        expect(quadro.locator("#fora")).to_have_attribute("target", "_blank")
+        pg.click("#btnHome")
+        expect(pg.locator("#pcView")).to_be_hidden()
+        expect(pg.locator('#home [data-go="pc"]')).to_be_visible()
+        assert not erros, erros
+        ctx.close()

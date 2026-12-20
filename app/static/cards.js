@@ -361,7 +361,8 @@ const HOME_CARDS = {
   va: { t: 'Adesões validadas', d: 'Adesões com o 1º boleto pago e reativações validadas, com o bônus de cada mês.', g: 'linear-gradient(135deg,#08311f 0%,#0d6a3f 55%,#2fa36b 100%)', ic: '<path d="M20 6L9 17l-5-5"/>' },
   ds: { t: 'Descontos', d: 'Ativações com desconto na mensalidade, comparando o 1º boleto do SGA com a cotação do Power CRM.', g: 'linear-gradient(135deg,#1a2141 0%,#36406a 55%,#5d6a9c 100%)', ic: '<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>' },
   cp: { t: 'Comprovante de adesões', d: 'Anexe o comprovante de cada adesão e acompanhe a conferência do valor e a baixa do financeiro.', g: 'linear-gradient(135deg,#0a2a4a 0%,#145c8f 55%,#22a3c9 100%)', ic: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2Z"/><path d="M9.5 8h5M9.5 12h5"/>' },
-  rt: { t: 'Reativação', d: 'Prints das conversas com associados em atraso para a lista de reativação do mês.', g: 'linear-gradient(135deg,#2a1450 0%,#4b2a96 55%,#7a5be0 100%)', ic: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>' }
+  rt: { t: 'Reativação', d: 'Prints das conversas com associados em atraso para a lista de reativação do mês.', g: 'linear-gradient(135deg,#2a1450 0%,#4b2a96 55%,#7a5be0 100%)', ic: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>' },
+  pc: { t: 'Portal Comercial', d: 'Coberturas, regras de aceitação, objeções, benefícios, materiais e o curso Evolution, no mesmo lugar.', g: 'linear-gradient(135deg,#10284f 0%,#1f4bb0 55%,#4f8df0 100%)', ic: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z"/>' }
 };
 const HOME_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 function homeStatus(v) {
@@ -369,6 +370,7 @@ function homeStatus(v) {
     if (v === 'list') return nf(S.rows.length) + ' ex-associados na lista';
     if (v === 'evo') return E.data && E.data.canc ? nf(E.data.canc.filter(r => !r.st).length) + ' cancelados recentes' : 'Base ativa e cancelados';
     if (v === 'rt') return 'Envio de prints e conferência';
+    if (v === 'pc') return 'Materiais do comercial';
   } catch (e) {}
   return E.data && E.data.atualizado ? 'Atualizado em ' + new Date(E.data.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Abrir';
 }
@@ -401,7 +403,7 @@ renderHome = function () {
   $('home').insertAdjacentHTML('beforeend', `<a class="pcard" href="/#painel" data-painel="1" style="--g:linear-gradient(135deg,#1a1240 0%,#33228a 55%,#5b4bd6 100%)"><span class="pv"><span class="pn">${String(n).padStart(2, '0')}</span><svg class="pbig" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><span class="pb"><span class="pic" aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></span><h3>Painel do administrador</h3><p>Cadastros, acessos e atualizações das fontes (SGA, Power CRM e BI).</p></span><span class="pf"><span class="pfs">Cadastros e acessos</span><span class="pgo">Abrir${HOME_ARROW}</span></span></a>`);
 };
 function goHome() {
-  ['listView', 'evoView', 'vaView', 'dsView', 'cpView', 'rtView'].forEach(id => { $(id).hidden = true; });
+  ['listView', 'evoView', 'vaView', 'dsView', 'cpView', 'rtView', 'pcView'].forEach(id => { $(id).hidden = true; });
   $('app').classList.add('mhome'); $('home').hidden = false; $('btnHome').hidden = true;
   $('coverEyebrow').textContent = 'Menu principal'; $('coverTitle').textContent = 'Escritório do Especialista';
   renderHome(); window.scrollTo(0, 0);
@@ -414,12 +416,13 @@ function showView(v) {
   { const c = HOME_CARDS[v]; $('coverEyebrow').textContent = 'Escritório do Especialista'; $('coverTitle').textContent = c ? c.t : 'Escritório do Especialista'; }
   window.scrollTo(0, 0);
   document.querySelectorAll('.view-tab').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
-  $('listView').hidden = v !== 'list'; $('evoView').hidden = v !== 'evo'; $('vaView').hidden = v !== 'va'; $('dsView').hidden = v !== 'ds'; $('cpView').hidden = v !== 'cp'; $('rtView').hidden = v !== 'rt';
+  $('listView').hidden = v !== 'list'; $('evoView').hidden = v !== 'evo'; $('vaView').hidden = v !== 'va'; $('dsView').hidden = v !== 'ds'; $('cpView').hidden = v !== 'cp'; $('rtView').hidden = v !== 'rt'; $('pcView').hidden = v !== 'pc';
   if (v === 'evo') renderEvo();
   if (v === 'va') renderVA();
   if (v === 'ds') renderDS();
   if (v === 'rt') renderRT();
   if (v === 'cp') renderCP();
+  if (v === 'pc' && !$('pcFrame').getAttribute('src')) $('pcFrame').src = '/portal/';   // 20/12: o portal abre aqui dentro, na 1ª vez
 }
 const meanOf = a => { const v = a.filter(x => x != null && isFinite(x)); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; };
 const n1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });

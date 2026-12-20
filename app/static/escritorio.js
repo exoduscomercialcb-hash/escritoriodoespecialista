@@ -139,7 +139,7 @@
 
   /* ------------------------------------------------------------ painel do administrador */
   let OP = null; // opções: tipos, equipes, líderes
-  const ABA_NOME = { entrada: 'Entrou', menu: 'Menu principal', admin_cadastros: 'Painel: Cadastros', admin_links: 'Painel: Links', admin_acessos: 'Painel: Acessos', admin_atualizacoes: 'Painel: Atualizações' };
+  const ABA_NOME = { entrada: 'Entrou', menu: 'Menu principal', admin_cadastros: 'Painel: Cadastros', admin_links: 'Painel: Links', admin_acessos: 'Painel: Acessos', admin_atualizacoes: 'Painel: Atualizações', portal: 'Portal Comercial' };
   const SIT_CHIP = { pendente: ['chip pend', 'Pendente'], ativo: ['chip ok', 'Ativo'], bloqueado: ['chip bloq', 'Bloqueado'] };
 
   async function abrirPainel(parte) {
@@ -321,6 +321,8 @@
     $('boxConferir').hidden = EU.pessoa.tipo !== 'admin';
     $('boxMeta').hidden = EU.pessoa.tipo !== 'admin';
     $('boxReat').hidden = EU.pessoa.tipo !== 'admin';
+    $('boxPortal').hidden = EU.pessoa.tipo !== 'admin';
+    if (EU.pessoa.tipo === 'admin') situacaoPortal();
     const pausa = $('atuPausa');
     $('atuPausaBox').hidden = !r.sga_pausado;
     $('atuRetirarPausa').hidden = EU.pessoa.tipo !== 'admin';
@@ -548,6 +550,37 @@
   $('metaForm').addEventListener('submit', ev => { ev.preventDefault(); enviarMeta(false); });
   $('metaGravar').addEventListener('click', () => enviarMeta(true));
   $('metaMes').addEventListener('change', () => { $('metaGravar').hidden = true; });
+
+  /* Portal Comercial (20/12): o .html baixado do Claude (e o PDF), guardado no banco e aberto pelo card do menu */
+  const PORTAL = { arquivos: [] };
+  const tamanho = b => b >= 1048576 ? (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  function mostrarPortal(r) {
+    const el = $('portalSituacao');
+    if (!r.arquivos.length) { el.replaceChildren(h('p', { class: 'hint' }, 'Nenhum arquivo enviado ainda: o card mostra o aviso "ainda não foi colocado".')); return; }
+    el.replaceChildren(h('p', { class: 'hint' }, h('b', {}, 'No escritório: '), r.arquivos.map(a => (a.nome === 'index.html' ? 'página do portal' : a.nome) + ' (' + tamanho(a.bytes) + (a.em ? ', ' + new Date(a.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '') + (a.por ? ', ' + a.por : '') + ')').join(' · ')));
+  }
+  async function situacaoPortal() { try { mostrarPortal(await api('/api/admin/portal')); } catch (e) { /* o painel segue sem a situação */ } }
+  $('portalArquivos').addEventListener('change', async ev => {
+    const lista = [...ev.target.files]; ev.target.value = ''; PORTAL.arquivos = [];
+    for (const arq of lista) {
+      const bytes = new Uint8Array(await arq.arrayBuffer()); let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      PORTAL.arquivos.push({ nome: arq.name, arquivo: btoa(bin) });
+    }
+    $('portalNome').textContent = lista.map(a => a.name).join(', ');
+  });
+  $('portalForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const res = $('portalResultado');
+    if (!PORTAL.arquivos.length) { res.replaceChildren(h('p', { class: 'err' }, 'Escolha o arquivo do portal.')); return; }
+    $('portalEnviar').disabled = true; res.replaceChildren(h('p', { class: 'hint' }, 'Enviando…'));
+    try {
+      const r = await api('/api/admin/portal', { corpo: { arquivos: PORTAL.arquivos } });
+      res.replaceChildren(h('p', { class: 'ok-msg' }, 'Portal Comercial atualizado. Quem abrir o card agora já vê esta versão.'));
+      mostrarPortal(r); PORTAL.arquivos = []; $('portalNome').textContent = '';
+    } catch (e) { res.replaceChildren(h('p', { class: 'err' }, e.message)); }
+    $('portalEnviar').disabled = false;
+  });
 
   /* Acessos */
   async function prepararAcessos() {
