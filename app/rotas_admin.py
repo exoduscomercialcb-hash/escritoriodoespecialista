@@ -14,6 +14,7 @@ from .busca.completa import motivo_para_nao_rodar, rodar_em_segundo_plano
 from .busca.conferir import conferir_veiculo
 from .comprovantes import atualizar_comprovantes
 from .prints import atualizar_prints
+from . import portal
 from .meta_batida import aplicar_meta_batida
 from .reativacao import guardar_lista
 from .cadastro import MODELO_PLANILHA, criar_pre_cadastro, importar_planilha, planilha_de_cadastros
@@ -55,6 +56,16 @@ class CorpoPlanilha(BaseModel):
 class CorpoListaReativacao(BaseModel):
     arquivo: str  # a planilha em base64
     mes: str      # AAAA-MM
+
+
+class ArquivoPortal(BaseModel):
+    nome: str
+    arquivo: str  # base64
+
+
+class CorpoPortal(BaseModel):
+    arquivos: list[ArquivoPortal]
+    substituir: bool = False  # apaga os arquivos do portal que não vieram agora
 
 
 class CorpoVerComo(BaseModel):
@@ -178,6 +189,20 @@ def lista_de_reativacao(corpo: CorpoListaReativacao, db: Session = Depends(banco
     except ValueError:
         raise HTTPException(400, "Arquivo inválido.") from None
     return guardar_lista(db, corpo.mes, conteudo, quem)
+
+
+@rotas_admin.get("/portal")
+def ver_portal(db: Session = Depends(banco)):
+    """Arquivos do Portal Comercial guardados no escritório."""
+    return portal.situacao(db)
+
+
+@rotas_admin.post("/portal", dependencies=[Depends(exige_json)])
+def enviar_portal(corpo: CorpoPortal, db: Session = Depends(banco), quem: Pessoa = Depends(exige_painel)):
+    """O Portal Comercial baixado do Claude (o .html e, se tiver, o PDF). Só o administrador envia."""
+    if quem.tipo != "admin":
+        raise HTTPException(403, "Só o administrador envia o Portal Comercial.")
+    return portal.guardar_arquivos(db, [a.model_dump() for a in corpo.arquivos], quem, corpo.substituir)
 
 
 @rotas_admin.post("/ligar-especialista", dependencies=[Depends(exige_json)])

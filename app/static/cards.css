@@ -439,3 +439,9 @@ a.pcard { text-decoration: none; }
 .rt-item .rt-conf-b { display: flex; gap: 6px; flex-wrap: wrap; }
 .vercomo { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center; padding: 10px 16px; background: #1F2A44; color: #fff; font-size: 14px; }
 .vercomo .btn { background: #fff; color: #1F2A44; }
+
+/* 20/12: Portal Comercial dentro do escritório (a página do portal, enviada pelo painel, num quadro da largura toda) */
+#app .wrap:has(#pcView:not([hidden])) { max-width: none; }
+#pcView { margin-top: 16px; }
+#pcFrame { display: block; width: 100%; height: calc(100vh - 120px); min-height: 560px; border: 0; border-radius: 14px; background: #f4f6fb; box-shadow: 0 1px 3px rgba(20, 32, 52, .12); }
+@media (max-width: 760px) { #pcFrame { height: calc(100vh - 96px); border-radius: 10px; } }
