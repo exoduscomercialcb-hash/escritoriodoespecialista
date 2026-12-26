@@ -40,7 +40,9 @@ def _xlsx(abas: dict[str, list[list[str]]], compartilhados: bool = False) -> byt
     """Uma planilha .xlsx mínima. compartilhados=True guarda os textos em sharedStrings (como o Excel)."""
     textos: list[str] = []
 
-    def celula(ref: str, v: str) -> str:
+    def celula(ref: str, v) -> str:
+        if isinstance(v, int):  # número (data do Excel: dias desde 30/12/1899)
+            return f'<c r="{ref}"><v>{v}</v></c>'
         if compartilhados:
             textos.append(v)
             return f'<c r="{ref}" t="s"><v>{len(textos) - 1}</v></c>'
@@ -88,6 +90,28 @@ def test_le_a_planilha_e_monta_as_chaves():
     assert por_chave["TST4D56"]["contrato_outro_mes"] is True and por_chave["TST1A23"]["contrato_outro_mes"] is False
     assert [(i["ref"], i["motivo"]) for i in ignoradas] == [
         ("TST5E67", "sem dia de meta"), ("TST6F78", "dia de meta fora do mês escolhido (03/12)")]
+
+
+def test_planilha_de_dezembro_com_1o_dia_de_meta_em_celula_de_data():
+    """Formato da planilha de dezembro/2026: "1º dia de meta" e "Contrato no SGA" como datas do Excel e os outros dias
+    de meta em "Pontos no rank 2". Antes era recusada ("não tem as colunas Placa e Dia(s) da meta")."""
+    titulos = ["1º dia de meta", "Pontos no rank 2", "Especialista", "Equipe", "Associado", "Placa", "Chassi",
+               "Cotação", "Situação no SGA", "Contrato no SGA", "Status", "Observação"]
+    linhas = [titulos,
+              [46360, "Contrato 04/12, Ativação 07/12", "Especialista Inventado", "Lua", "Associado Inventado Um",
+               "TST1A23", "9BWINVENTADO00001", "", "Ativo", 46360, "Ativo", ""],
+              [46364, "Contrato 08/12", "Especialista Inventado", "Lua", "Associado Inventado Dois", "TST2B34", "",
+               "", "Ativo", 46343, "Ativo (contrato no SGA de outro mês)", ""],
+              [46379, "Ativação 23/12", "Especialista Inventado", "Lua", "Associado Inventado Tres", "",
+               "lbinventado000003", "", "Ativo", 46379, "Ativo", ""]]
+    abas = {"Associados": linhas, "Resumo por dia": [["Dia", "Pontos"], [46360, 27]]}
+    itens, ignoradas = itens_da_planilha(ler_xlsx(_xlsx(abas)), "2026-12")
+    por_chave = {i["chave"]: i for i in itens}
+    assert ignoradas == [] and set(por_chave) == {"TST1A23", "TST2B34", "LBINVENTADO000003"}
+    assert por_chave["TST1A23"]["obs"] == "Meta batida 04/12 e 07/12"
+    assert por_chave["LBINVENTADO000003"]["obs"] == "Meta batida 23/12"
+    assert por_chave["TST2B34"]["contrato_outro_mes"] is True       # 46343 = 16/11/2026
+    assert por_chave["TST1A23"]["contrato_outro_mes"] is False
 
 
 def test_confere_e_depois_grava_na_lista_do_coordenador(admin, db):
