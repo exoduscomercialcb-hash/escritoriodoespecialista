@@ -9,7 +9,9 @@ Regra do sistema atual (31/10): só vale se a adesão for do mês da meta (data 
 continua cobrado. Chave: placa; sem placa, o chassi; sem os dois, NOME:<nome normalizado>.
 
 A planilha (.xlsx) é lida aqui mesmo, sem biblioteca: o arquivo é um zip com XML. Cada aba precisa de uma linha de
-títulos com "Placa" e "Dia(s) da meta"; "Chassi", "Associado" e "Data do contrato no SGA" são usadas quando existirem.
+títulos com "Placa" e "Dia(s) da meta" (ou "1º dia de meta", como na planilha de dezembro, com a data em célula de data
+do Excel); "Chassi", "Associado", "Data do contrato no SGA" (ou "Contrato no SGA") e "Pontos no rank 2" (os outros dias
+de meta do veículo, ex.: "Contrato 04/12, Ativação 07/12") são usadas quando existirem.
 Os dados pessoais ficam só no banco: nada da planilha vai para o registro do servidor.
 """
 from __future__ import annotations
@@ -18,6 +20,7 @@ import io
 import logging
 import re
 import zipfile
+from datetime import date, timedelta
 import xml.etree.ElementTree as ET
 
 from sqlalchemy.orm import Session
@@ -105,6 +108,19 @@ def _titulo(t: str) -> str:
     return re.sub(r"[^A-Z]", "", N(t))
 
 
+def _data(texto: str) -> str:
+    """Célula de data do Excel (número de dias desde 30/12/1899, ex.: "46360") vira "DD/MM/AAAA"; o resto fica igual."""
+    if re.fullmatch(r"\d{5}(\.\d+)?", texto or ""):
+        d = date(1899, 12, 30) + timedelta(days=int(float(texto)))
+        return d.strftime("%d/%m/%Y")
+    return texto or ""
+
+
+def _e_dia(t: str) -> bool:
+    """Título da coluna dos dias: "Dia(s) da meta", "Dia da meta" ou "1º dia de meta" (planilha de dezembro)."""
+    return t.startswith("DIASDAMETA") or t == "DIADAMETA" or t.endswith("DIADEMETA")
+
+
 def _dias_txt(dias: list[str]) -> str:
     return dias[0] if len(dias) == 1 else ", ".join(dias[:-1]) + " e " + dias[-1]
 
@@ -119,12 +135,15 @@ def itens_da_planilha(abas: dict[str, list[list[str]]], mes: str) -> tuple[list[
         for i, linha in enumerate(linhas):
             t = [_titulo(x) for x in linha]
             if cab is None:
-                if "PLACA" in t and any(x.startswith("DIASDAMETA") or x == "DIADAMETA" for x in t):
+                if "PLACA" in t and any(_e_dia(x) for x in t):
                     cab = {x: j for j, x in enumerate(t) if x}
+                    cab["DIA"] = next(j for j, x in enumerate(t) if _e_dia(x))
+                    # "Pontos no rank 2" (Contrato 04/12, Ativação 07/12): os outros dias de meta do veículo
+                    cab["PONTOS"] = next((j for j, x in enumerate(t) if x.startswith("PONTOS")), -1)
                 continue
             val = lambda *nomes: next((linha[cab[n]] for n in nomes if n in cab and cab[n] < len(linha)), "")  # noqa: E731
             placa, chassi, nome = pl_(val("PLACA")), pl_(val("CHASSI")), val("ASSOCIADO", "NOME")
-            dias_brutos = val("DIASDAMETA", "DIADAMETA")
+            dias_brutos = _data(val("DIA")) + " " + (val("PONTOS") if cab["PONTOS"] >= 0 else "")
             if not any(x.strip() for x in linha):
                 continue
             ref = placa if PLACA.match(placa) else (chassi or nome or "(sem identificação)")
@@ -149,7 +168,7 @@ def itens_da_planilha(abas: dict[str, list[list[str]]], mes: str) -> tuple[list[
             else:
                 ignoradas.append({"aba": nome_aba, "linha": i + 1, "ref": ref, "motivo": "sem placa, chassi e nome"})
                 continue
-            contrato = val("DATADOCONTRATONOSGA", "DATADOCONTRATO")
+            contrato = _data(val("DATADOCONTRATONOSGA", "DATADOCONTRATO", "CONTRATONOSGA"))
             mc = re.search(r"\b\d{1,2}/(\d{1,2})/(\d{4})\b", contrato)
             outro_mes = bool(mc) and f"{mc.group(2)}-{int(mc.group(1)):02d}" != mes
             item = itens.get(chave)
