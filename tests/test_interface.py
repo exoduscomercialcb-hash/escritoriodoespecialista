@@ -260,11 +260,11 @@ def servidor_com_dados(tmp_path_factory):
     def preparar(s):
         guardar(s, "all", PACOTE_ALL, "importacao")
         # lista do remarketing (estático) de um especialista: um ex-associado que também está nos cancelados recentes
-        # e um inadimplente da Evolução da base, que sai da lista pela placa (28/12)
+        # (mesma matrícula, outra placa) e um inadimplente da Evolução da base, que sai da lista pela placa (28/12)
         guardar(s, "esp:ESPECIALISTA INVENTADO", {"id": 1, "nome": "Especialista Inventado", "sga": [], "eqs": ["LUA"]},
                 "importacao")
         guardar(s, "rm:ESPECIALISTA INVENTADO", [
-            {"mat": "9001", "n": "Associado Cancelado Inventado", "pl": "TST1A01", "wa": "5521900000001",
+            {"mat": "9001", "n": "Associado Cancelado Inventado", "pl": "TST1A09", "wa": "5521900000001",
              "eq": "Lua", "mod": "Carro Inventado", "ano": "2018"},
             {"mat": "9002", "n": "Associado Inadimplente Inventado", "pl": "TST1A02", "wa": "5521900000002",
              "eq": "Lua", "mod": "Carro Inventado", "ano": "2019"},
@@ -347,7 +347,8 @@ def test_acesso_cadastro_ve_remarketing_estatico_e_dinamico(servidor_com_dados, 
     expect(pg.locator('#home [data-go="list"] h3')).to_have_text("Remarketing estático")
     expect(pg.locator('#home [data-go="evo"] h3')).to_have_text("Remarketing dinâmico")
     pg.click('#home [data-go="list"]')
-    # inadimplente, inativo, retirada ou ativo de novo na Evolução da base: a placa sai do remarketing estático
+    # placa que está na Evolução da base (qualquer situação) sai do remarketing estático; o mesmo associado com
+    # outra placa fica, marcado
     expect(pg.locator("#list article.card")).to_have_count(2)
     expect(pg.locator("#list article.card", has_text="Associado Inadimplente Inventado")).to_have_count(0)
     no_dinamico = pg.locator("#list article.card", has_text="Associado Cancelado Inventado")

@@ -256,11 +256,11 @@ def _placa(pl) -> str:
 def placas_fora_do_remarketing(db: Session) -> set[str]:
     """Placas que não podem estar na lista do remarketing (estático), pedido do Rafael de 28/12.
 
-    São as da Evolução da base (Remarketing dinâmico, `all.canc`) que estão inadimplentes, inativas, em retirada ou
-    que voltaram a ficar ativas (`st` preenchido, com ou sem `rs`). Os cancelados recentes (sem `st`) não entram.
+    São todas as da Evolução da base (Remarketing dinâmico, `all.canc`), qualquer que seja a situação: cancelado
+    recente, inadimplente, inativo, retirada ou ativo de novo ("tudo que tiver no dinâmico sai", Rafael, 28/12).
     """
     canc = (ler(db, "all") or {}).get("canc") or []
-    return {_placa(c.get("pl")) for c in canc if isinstance(c, dict) and c.get("st") and _placa(c.get("pl"))}
+    return {_placa(c.get("pl")) for c in canc if isinstance(c, dict) and _placa(c.get("pl"))}
 
 
 def _lista(db: Session, nome: str, fora: set[str] | None = None) -> dict:
