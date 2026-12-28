@@ -260,9 +260,12 @@ def servidor_com_dados(tmp_path_factory):
     def preparar(s):
         guardar(s, "all", PACOTE_ALL, "importacao")
         # lista do remarketing (estático) de um especialista: um ex-associado que também está nos cancelados recentes
+        # e um inadimplente da Evolução da base, que sai da lista pela placa (28/12)
         guardar(s, "esp:ESPECIALISTA INVENTADO", {"id": 1, "nome": "Especialista Inventado", "sga": [], "eqs": ["LUA"]},
                 "importacao")
         guardar(s, "rm:ESPECIALISTA INVENTADO", [
+            {"mat": "9001", "n": "Associado Cancelado Inventado", "pl": "TST1A01", "wa": "5521900000001",
+             "eq": "Lua", "mod": "Carro Inventado", "ano": "2018"},
             {"mat": "9002", "n": "Associado Inadimplente Inventado", "pl": "TST1A02", "wa": "5521900000002",
              "eq": "Lua", "mod": "Carro Inventado", "ano": "2019"},
             {"mat": "8001", "n": "Associado Antigo Inventado", "pl": "TST3C01", "wa": "5521900000081", "eq": "Lua",
@@ -344,14 +347,17 @@ def test_acesso_cadastro_ve_remarketing_estatico_e_dinamico(servidor_com_dados, 
     expect(pg.locator('#home [data-go="list"] h3')).to_have_text("Remarketing estático")
     expect(pg.locator('#home [data-go="evo"] h3')).to_have_text("Remarketing dinâmico")
     pg.click('#home [data-go="list"]')
-    no_dinamico = pg.locator("#list article.card", has_text="Associado Inadimplente Inventado")
+    # inadimplente, inativo, retirada ou ativo de novo na Evolução da base: a placa sai do remarketing estático
+    expect(pg.locator("#list article.card")).to_have_count(2)
+    expect(pg.locator("#list article.card", has_text="Associado Inadimplente Inventado")).to_have_count(0)
+    no_dinamico = pg.locator("#list article.card", has_text="Associado Cancelado Inventado")
     expect(no_dinamico.locator(".chip.warnc")).to_have_text("NO REMARKETING DINÂMICO")
-    expect(no_dinamico.locator(".dynbox")).to_contain_text("como inadimplente · TST1A02")
+    expect(no_dinamico.locator(".dynbox")).to_contain_text("como cancelado recente · TST1A01")
     expect(pg.locator("#list article.card", has_text="Associado Antigo Inventado").locator(".chip.warnc")).to_have_count(0)
     # o botão leva aos cancelados recentes já filtrados pela placa, com o filtro de situação limpo
     no_dinamico.locator("[data-goc]").click()
     expect(pg.locator("#evoTitle")).to_contain_text("Remarketing dinâmico · ")
-    expect(pg.locator("#cancQ")).to_have_value("TST1A02")
+    expect(pg.locator("#cancQ")).to_have_value("TST1A01")
     expect(pg.locator('#cancSit [data-cs="all"]')).to_have_attribute("aria-pressed", "true")
     expect(pg.locator("#cancList article.cx")).to_have_count(1)
     assert not erros, erros
