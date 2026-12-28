@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from . import banco_pagina as bp
-from . import prints
+from . import portal, prints
 from .config import TIPOS
 from .dados import ler as ler_pacote
 from .dados import pacote_da_pessoa
@@ -43,6 +43,14 @@ CSP_CARDS = ("default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; "
              "img-src 'self' data: blob: https:; connect-src 'self' https://script.google.com "
              "https://script.googleusercontent.com; frame-ancestors 'none'; base-uri 'none'; "
              "form-action 'self' https://script.google.com; object-src 'none'")
+
+# O Portal Comercial (20/12) é a página do Claude enviada pelo painel: script e estilos dentro do HTML, imagens embutidas,
+# vídeos e documentos abertos em outra aba. Só abre dentro do próprio escritório (o card "Portal Comercial").
+CSP_PORTAL = ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; "
+              "img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self'; "
+              "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://drive.google.com; "
+              "frame-ancestors 'self'; base-uri 'self'; form-action 'none'; object-src 'none'")
 
 # Texto obrigatório perto do botão "Atualizar meus dados" (seção 3 da especificação).
 TEXTO_ATUALIZAR = ("Puxa do SGA os seus contratos e boletos mais recentes. Pode usar 1 vez a cada 15 minutos. "
@@ -104,6 +112,34 @@ def escritorio(db: Session = Depends(banco), p: Pessoa | None = Depends(pessoa_l
             .replace("__RTCFG__", _rtcfg_da_pagina(rtcfg))
             .replace("__MOTIVOS__", _bloco_json(ler_pacote(db, "motivos"))))
     return HTMLResponse(html, headers={"Content-Security-Policy": CSP_CARDS})
+
+
+@rotas.get("/portal", include_in_schema=False)
+def portal_sem_barra():
+    return RedirectResponse("/portal/", status_code=303)
+
+
+@rotas.get("/portal/", include_in_schema=False)
+@rotas.get("/portal/{nome}", include_in_schema=False)
+def portal_comercial(request: Request, nome: str = portal.INDICE, db: Session = Depends(banco),
+                     p: Pessoa | None = Depends(pessoa_logada)):
+    """O Portal Comercial (enviado pelo administrador no painel), só para quem entrou no escritório."""
+    if p is None:
+        return RedirectResponse("/", status_code=303)
+    achado = portal.arquivo(db, nome)
+    if achado is None:
+        if nome != portal.INDICE:
+            raise HTTPException(404, "Arquivo não encontrado.")
+        return HTMLResponse('<!doctype html><meta charset="utf-8"><title>Portal Comercial</title>'
+                            '<p style="font:15px system-ui,sans-serif;padding:24px;color:#33415c">'
+                            'O Portal Comercial ainda não foi colocado no escritório. Fale com a coordenação.</p>',
+                            headers={"Content-Security-Policy": CSP_PORTAL, "X-Frame-Options": "SAMEORIGIN"})
+    if nome == portal.INDICE and vendo_como(request) is None:
+        registrar_acesso(db, p, "portal", ip_do_cliente(request))
+    conteudo, tipo = achado
+    return Response(conteudo, media_type=tipo, headers={"Content-Security-Policy": CSP_PORTAL,
+                                                       "Cache-Control": "private, no-cache",
+                                                       "X-Frame-Options": "SAMEORIGIN"})
 
 
 @rotas.get("/auth/login", include_in_schema=False)
