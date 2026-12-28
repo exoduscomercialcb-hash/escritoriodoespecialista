@@ -533,6 +533,12 @@
     lista('Contrato de outro mês no SGA: continuam cobrados', r.contrato_outro_mes, i => i.ref + (i.nome ? ' (' + i.nome + ')' : ''));
     lista('Não gravados', r.conflitos, i => i.ref + ': ' + i.motivo);
     lista('Linhas ignoradas', r.ignoradas, i => i.aba + ', linha ' + i.linha + ' (' + i.ref + '): ' + i.motivo);
+    if (!r.gravado && !(r.novos + r.atualizados)) {  // 28/12: sem isto o botão Gravar some sem explicação
+      const foraDoMes = r.ignoradas.some(i => i.motivo.startsWith('dia de meta fora do mês'));
+      partes.unshift(h('p', { class: 'err' }, !r.veiculos && foraDoMes
+        ? 'Nada para gravar: os dias de meta da planilha são de outro mês. Troque o "Mês da meta" e clique em Conferir de novo.'
+        : 'Nada novo para gravar' + (r.iguais ? ': esses veículos já estavam gravados.' : '.')));
+    }
     return partes;
   }
   async function enviarMeta(gravar) {
