@@ -320,6 +320,8 @@
     $('atuPrints').hidden = EU.pessoa.tipo !== 'admin';
     $('boxConferir').hidden = EU.pessoa.tipo !== 'admin';
     $('boxMeta').hidden = EU.pessoa.tipo !== 'admin';
+    $('boxSemSga').hidden = EU.pessoa.tipo !== 'admin';
+    if (EU.pessoa.tipo === 'admin') carregarSemSga();
     $('boxReat').hidden = EU.pessoa.tipo !== 'admin';
     $('boxPortal').hidden = EU.pessoa.tipo !== 'admin';
     if (EU.pessoa.tipo === 'admin') situacaoPortal();
@@ -533,6 +535,12 @@
     lista('Contrato de outro mês no SGA: continuam cobrados', r.contrato_outro_mes, i => i.ref + (i.nome ? ' (' + i.nome + ')' : ''));
     lista('Não gravados', r.conflitos, i => i.ref + ': ' + i.motivo);
     lista('Linhas ignoradas', r.ignoradas, i => i.aba + ', linha ' + i.linha + ' (' + i.ref + '): ' + i.motivo);
+    if (!r.gravado && !(r.novos + r.atualizados)) {  // 28/12: sem isto o botão Gravar some sem explicação
+      const foraDoMes = r.ignoradas.some(i => i.motivo.startsWith('dia de meta fora do mês'));
+      partes.unshift(h('p', { class: 'err' }, !r.veiculos && foraDoMes
+        ? 'Nada para gravar: os dias de meta da planilha são de outro mês. Troque o "Mês da meta" e clique em Conferir de novo.'
+        : 'Nada novo para gravar' + (r.iguais ? ': esses veículos já estavam gravados.' : '.')));
+    }
     return partes;
   }
   async function enviarMeta(gravar) {
@@ -581,6 +589,30 @@
     } catch (e) { res.replaceChildren(h('p', { class: 'err' }, e.message)); }
     $('portalEnviar').disabled = false;
   });
+
+  /* 28/12: especialistas sem SGA (as adesões dele no Power CRM ficam no nome dele) */
+  function desenharSemSga(r) {
+    const lista = r.lista || [];
+    $('semSgaLista').replaceChildren(...(lista.length ? lista.map(x => {
+      const b = h('button', { class: 'btn sm', type: 'button' }, 'Retirar');
+      b.addEventListener('click', () => mudarSemSga(x.nome, x.eq, true, b));
+      return h('div', { class: 'row lig-row' }, h('span', { class: 'lig-nome' }, x.nome + ' · ' + x.eq), b);
+    }) : [h('p', { class: 'hint' }, 'Nenhum especialista na lista.')]));
+  }
+  async function carregarSemSga() {
+    if (!$('semSgaEquipe').options.length) $('semSgaEquipe').replaceChildren(...opcoesSelect(OP.equipes.map(e => ({ id: e, nome: e })), '', 'Equipe…'));
+    try { desenharSemSga(await api('/api/admin/sem-sga')); } catch (e) { toast(e.message); }
+  }
+  async function mudarSemSga(nome, equipe, retirar, botao) {
+    botao.disabled = true;
+    try {
+      desenharSemSga(await api('/api/admin/sem-sga', { corpo: { nome, equipe, retirar } }));
+      toast(retirar ? 'Retirado da lista.' : 'Adicionado. Vale a partir da próxima busca completa.');
+      if (!retirar) $('semSgaNome').value = '';
+    } catch (e) { toast(e.message); }
+    botao.disabled = false;
+  }
+  $('semSgaForm').addEventListener('submit', ev => { ev.preventDefault(); mudarSemSga($('semSgaNome').value, $('semSgaEquipe').value, false, $('semSgaAdd')); });
 
   /* Acessos */
   async function prepararAcessos() {

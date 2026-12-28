@@ -156,6 +156,30 @@ def _data(info: dict):
 # ---------------------------------------------------------------- o pacote de cada pessoa
 
 VINCULOS = "vinculos"  # {id do cadastro: nome do especialista no sistema atual}, gravado pelo administrador no painel
+SEM_SGA = "sem_sga"  # [{"nome", "eq"}]: especialistas sem SGA (28/12), gravado pelo administrador no painel
+
+
+def lista_sem_sga(db: Session) -> dict:
+    return {"lista": [{"nome": x.get("nome"), "eq": x.get("eq")} for x in (ler(db, SEM_SGA) or []) if isinstance(x, dict)]}
+
+
+def gravar_sem_sga(db: Session, nome: str, equipe: str, retirar: bool = False) -> dict:
+    """Põe (ou tira) um especialista na lista "sem SGA": na próxima busca, as adesões da equipe dele em que o Power CRM
+    o tem como afiliado ou vendedor responsável passam para o nome dele (app/busca/liderado.py)."""
+    from .config import EQUIPES
+    nome = " ".join(str(nome or "").split())
+    if len(N(nome).split()) < 2:
+        raise ErroRegra("Informe o nome e o sobrenome, como estão no Power CRM.")
+    eq = next((e for e in EQUIPES if N(e) == N(equipe)), None)
+    if eq is None:
+        raise ErroRegra("Equipe desconhecida.")
+    lista = [x for x in (ler(db, SEM_SGA) or []) if isinstance(x, dict)
+             and not (N(x.get("nome")) == N(nome) and N(x.get("eq")) == N(eq))]
+    if not retirar:
+        lista.append({"nome": nome, "eq": N(eq)})
+    guardar(db, SEM_SGA, lista, "painel")
+    db.commit()
+    return lista_sem_sga(db)
 
 
 def _especialistas(db: Session) -> dict[str, dict]:
@@ -225,9 +249,26 @@ def _chave_do_pacote(db: Session, p: Pessoa, nome: str | None = None) -> str | N
     return "e:" + nome if nome and db.get(Pacote, "e:" + nome) is not None else None
 
 
-def _lista(db: Session, nome: str) -> dict:
+def _placa(pl) -> str:
+    return re.sub(r"[^A-Z0-9]", "", N(pl))
+
+
+def placas_fora_do_remarketing(db: Session) -> set[str]:
+    """Placas que não podem estar na lista do remarketing (estático), pedido do Rafael de 28/12.
+
+    São todas as da Evolução da base (Remarketing dinâmico, `all.canc`), qualquer que seja a situação: cancelado
+    recente, inadimplente, inativo, retirada ou ativo de novo ("tudo que tiver no dinâmico sai", Rafael, 28/12).
+    """
+    canc = (ler(db, "all") or {}).get("canc") or []
+    return {_placa(c.get("pl")) for c in canc if isinstance(c, dict) and _placa(c.get("pl"))}
+
+
+def _lista(db: Session, nome: str, fora: set[str] | None = None) -> dict:
     esp = ler(db, "esp:" + nome) or {}
-    return {"nome": esp.get("nome") or nome, "equipes": esp.get("eqs") or [], "rows": ler(db, "rm:" + nome) or []}
+    rows = ler(db, "rm:" + nome) or []
+    if fora:
+        rows = [r for r in rows if _placa(r.get("pl")) not in fora]
+    return {"nome": esp.get("nome") or nome, "equipes": esp.get("eqs") or [], "rows": rows}
 
 
 def _tokens_gas(db: Session, p: Pessoa, equipes: set[str], especialistas: set[str]) -> dict:
@@ -271,8 +312,9 @@ def pacote_da_pessoa(db: Session, p: Pessoa) -> dict:
             equipes = {N(eq)} if N(eq) else set()
     busca = ler(db, "busca") or {}
     info = ler(db, "importacao") or {}
+    fora = placas_fora_do_remarketing(db) if nomes else set()
     orfaos = (ler(db, "comp_orfaos") or []) if p.tipo in {"admin", "coordenacao", "financeiro"} else []
-    return {"perfil": perfil, "pacote": pacote, "specs": [_lista(db, n) for n in nomes], "comp_orfaos": orfaos,
+    return {"perfil": perfil, "pacote": pacote, "specs": [_lista(db, n, fora) for n in nomes], "comp_orfaos": orfaos,
             "motivos": ler(db, "motivos"), "rtcfg": ler(db, "rtcfg"),
             "gas": _tokens_gas(db, p, equipes, set(nomes)),
             "dados_de": busca.get("feita_em") or info.get("gerado_em")}

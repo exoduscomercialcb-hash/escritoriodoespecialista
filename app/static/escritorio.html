@@ -130,7 +130,7 @@
         <details class="adm-box" id="boxMeta" hidden>
           <summary>Rastreador não cobrado por meta batida</summary>
           <div class="box-in">
-            <p class="legend">Envie a planilha do mês com os veículos dos dias de meta batida (colunas <b>Placa</b>, <b>Chassi</b>, <b>Associado</b> e <b>Dia(s) da meta</b>). No card <b>Comprovante de adesões</b>, a instalação do rastreador desses veículos fica <b>Não será cobrada</b>, com a observação "Meta batida" e a data. Vale só para adesão do mês da meta (contrato de outro mês continua cobrado). Primeiro o sistema confere; nada muda até você clicar em Gravar.</p>
+            <p class="legend">Envie a planilha do mês com os veículos dos dias de meta batida (colunas <b>Placa</b>, <b>Chassi</b>, <b>Associado</b> e <b>Dia(s) da meta</b> ou <b>1º dia de meta</b>; os outros dias podem vir em <b>Pontos no rank 2</b>). No card <b>Comprovante de adesões</b>, a instalação do rastreador desses veículos fica <b>Não será cobrada</b>, com a observação "Meta batida" e a data. Vale só para adesão do mês da meta (contrato de outro mês continua cobrado). Primeiro o sistema confere; nada muda até você clicar em Gravar.</p>
             <form class="row" id="metaForm">
               <label class="conf-data">Mês da meta<input class="field" id="metaMes" type="month" required></label>
               <label class="btn">Escolher planilha (.xlsx)<input type="file" id="metaArquivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
@@ -153,6 +153,18 @@
               <a class="btn" href="/portal/" target="_blank" rel="noopener">Abrir o portal</a>
             </form>
             <div id="portalResultado" role="status"></div>
+          </div>
+        </details>
+        <details class="adm-box" id="boxSemSga" hidden>
+          <summary>Especialistas sem SGA</summary>
+          <div class="box-in">
+            <p class="legend">Para o especialista que vende pelo Power CRM mas não tem cadastro de voluntário no SGA. Nas adesões da equipe dele em que o Power CRM o tem como <b>afiliado</b> ou como <b>vendedor responsável</b>, a adesão passa para o nome dele no card <b>Comprovante de adesões</b> (e nas séries da equipe), qualquer que seja o nome no SGA. Vale a partir da próxima busca completa.</p>
+            <form class="row" id="semSgaForm">
+              <input class="field" id="semSgaNome" type="text" autocomplete="off" placeholder="Nome e sobrenome como no Power CRM" aria-label="Nome do especialista" required>
+              <select class="field" id="semSgaEquipe" aria-label="Equipe" required></select>
+              <button class="primary" type="submit" id="semSgaAdd">Adicionar</button>
+            </form>
+            <div id="semSgaLista" role="status"></div>
           </div>
         </details>
         <h2 class="adm-h">Histórico</h2>

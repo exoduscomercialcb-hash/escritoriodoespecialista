@@ -260,9 +260,12 @@ def servidor_com_dados(tmp_path_factory):
     def preparar(s):
         guardar(s, "all", PACOTE_ALL, "importacao")
         # lista do remarketing (estático) de um especialista: um ex-associado que também está nos cancelados recentes
+        # (mesma matrícula, outra placa) e um inadimplente da Evolução da base, que sai da lista pela placa (28/12)
         guardar(s, "esp:ESPECIALISTA INVENTADO", {"id": 1, "nome": "Especialista Inventado", "sga": [], "eqs": ["LUA"]},
                 "importacao")
         guardar(s, "rm:ESPECIALISTA INVENTADO", [
+            {"mat": "9001", "n": "Associado Cancelado Inventado", "pl": "TST1A09", "wa": "5521900000001",
+             "eq": "Lua", "mod": "Carro Inventado", "ano": "2018"},
             {"mat": "9002", "n": "Associado Inadimplente Inventado", "pl": "TST1A02", "wa": "5521900000002",
              "eq": "Lua", "mod": "Carro Inventado", "ano": "2019"},
             {"mat": "8001", "n": "Associado Antigo Inventado", "pl": "TST3C01", "wa": "5521900000081", "eq": "Lua",
@@ -344,14 +347,18 @@ def test_acesso_cadastro_ve_remarketing_estatico_e_dinamico(servidor_com_dados, 
     expect(pg.locator('#home [data-go="list"] h3')).to_have_text("Remarketing estático")
     expect(pg.locator('#home [data-go="evo"] h3')).to_have_text("Remarketing dinâmico")
     pg.click('#home [data-go="list"]')
-    no_dinamico = pg.locator("#list article.card", has_text="Associado Inadimplente Inventado")
+    # placa que está na Evolução da base (qualquer situação) sai do remarketing estático; o mesmo associado com
+    # outra placa fica, marcado
+    expect(pg.locator("#list article.card")).to_have_count(2)
+    expect(pg.locator("#list article.card", has_text="Associado Inadimplente Inventado")).to_have_count(0)
+    no_dinamico = pg.locator("#list article.card", has_text="Associado Cancelado Inventado")
     expect(no_dinamico.locator(".chip.warnc")).to_have_text("NO REMARKETING DINÂMICO")
-    expect(no_dinamico.locator(".dynbox")).to_contain_text("como inadimplente · TST1A02")
+    expect(no_dinamico.locator(".dynbox")).to_contain_text("como cancelado recente · TST1A01")
     expect(pg.locator("#list article.card", has_text="Associado Antigo Inventado").locator(".chip.warnc")).to_have_count(0)
     # o botão leva aos cancelados recentes já filtrados pela placa, com o filtro de situação limpo
     no_dinamico.locator("[data-goc]").click()
     expect(pg.locator("#evoTitle")).to_contain_text("Remarketing dinâmico · ")
-    expect(pg.locator("#cancQ")).to_have_value("TST1A02")
+    expect(pg.locator("#cancQ")).to_have_value("TST1A01")
     expect(pg.locator('#cancSit [data-cs="all"]')).to_have_attribute("aria-pressed", "true")
     expect(pg.locator("#cancList article.cx")).to_have_count(1)
     assert not erros, erros
@@ -585,6 +592,32 @@ def test_meta_batida_no_painel(tmp_path, navegador):
         pg.click("#metaGravar")
         expect(pg.locator("#metaResultado .ok-msg")).to_contain_text("Gravado. 6 veículo(s) na planilha · 6 novo(s)")
         expect(pg.locator("#metaGravar")).to_be_hidden()
+        pg.click("#metaConferir")  # de novo: o botão Gravar some e a tela diz por quê
+        expect(pg.locator("#metaResultado .err")).to_have_text("Nada novo para gravar: esses veículos já estavam gravados.")
+        pg.fill("#metaMes", "2026-10")  # 28/12: mês errado escondia o Gravar sem explicação
+        pg.click("#metaConferir")
+        expect(pg.locator("#metaResultado .err")).to_contain_text("os dias de meta da planilha são de outro mês")
+        expect(pg.locator("#metaGravar")).to_be_hidden()
+        assert _sem_rolagem_lateral(pg)
+        assert not erros, erros
+        ctx.close()
+
+
+def test_especialista_sem_sga_no_painel(tmp_path, navegador):
+    """28/12: o administrador põe e tira um especialista sem SGA da lista (nome inventado)."""
+    with _subir_servidor(tmp_path / "teste.db", lambda s: None) as url:
+        ctx, pg, erros = _pagina(navegador, 390)
+        pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+        pg.click('#home a[data-painel="1"]')
+        pg.click('[data-adm="atu"]')
+        pg.click("#boxSemSga summary")
+        expect(pg.locator("#semSgaLista")).to_contain_text("Nenhum especialista na lista.")
+        pg.fill("#semSgaNome", "Marcos Inventado")
+        pg.select_option("#semSgaEquipe", "Recreio")
+        pg.click("#semSgaAdd")
+        expect(pg.locator("#semSgaLista")).to_contain_text("Marcos Inventado · RECREIO")
+        pg.click("#semSgaLista button")
+        expect(pg.locator("#semSgaLista")).to_contain_text("Nenhum especialista na lista.")
         assert _sem_rolagem_lateral(pg)
         assert not erros, erros
         ctx.close()
