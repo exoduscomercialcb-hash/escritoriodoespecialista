@@ -585,6 +585,12 @@ def test_meta_batida_no_painel(tmp_path, navegador):
         pg.click("#metaGravar")
         expect(pg.locator("#metaResultado .ok-msg")).to_contain_text("Gravado. 6 veículo(s) na planilha · 6 novo(s)")
         expect(pg.locator("#metaGravar")).to_be_hidden()
+        pg.click("#metaConferir")  # de novo: o botão Gravar some e a tela diz por quê
+        expect(pg.locator("#metaResultado .err")).to_have_text("Nada novo para gravar: esses veículos já estavam gravados.")
+        pg.fill("#metaMes", "2026-10")  # 28/12: mês errado escondia o Gravar sem explicação
+        pg.click("#metaConferir")
+        expect(pg.locator("#metaResultado .err")).to_contain_text("os dias de meta da planilha são de outro mês")
+        expect(pg.locator("#metaGravar")).to_be_hidden()
         assert _sem_rolagem_lateral(pg)
         assert not erros, erros
         ctx.close()
