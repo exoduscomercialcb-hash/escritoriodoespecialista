@@ -156,6 +156,30 @@ def _data(info: dict):
 # ---------------------------------------------------------------- o pacote de cada pessoa
 
 VINCULOS = "vinculos"  # {id do cadastro: nome do especialista no sistema atual}, gravado pelo administrador no painel
+SEM_SGA = "sem_sga"  # [{"nome", "eq"}]: especialistas sem SGA (28/12), gravado pelo administrador no painel
+
+
+def lista_sem_sga(db: Session) -> dict:
+    return {"lista": [{"nome": x.get("nome"), "eq": x.get("eq")} for x in (ler(db, SEM_SGA) or []) if isinstance(x, dict)]}
+
+
+def gravar_sem_sga(db: Session, nome: str, equipe: str, retirar: bool = False) -> dict:
+    """Põe (ou tira) um especialista na lista "sem SGA": na próxima busca, as adesões da equipe dele em que o Power CRM
+    o tem como afiliado ou vendedor responsável passam para o nome dele (app/busca/liderado.py)."""
+    from .config import EQUIPES
+    nome = " ".join(str(nome or "").split())
+    if len(N(nome).split()) < 2:
+        raise ErroRegra("Informe o nome e o sobrenome, como estão no Power CRM.")
+    eq = next((e for e in EQUIPES if N(e) == N(equipe)), None)
+    if eq is None:
+        raise ErroRegra("Equipe desconhecida.")
+    lista = [x for x in (ler(db, SEM_SGA) or []) if isinstance(x, dict)
+             and not (N(x.get("nome")) == N(nome) and N(x.get("eq")) == N(eq))]
+    if not retirar:
+        lista.append({"nome": nome, "eq": N(eq)})
+    guardar(db, SEM_SGA, lista, "painel")
+    db.commit()
+    return lista_sem_sga(db)
 
 
 def _especialistas(db: Session) -> dict[str, dict]:

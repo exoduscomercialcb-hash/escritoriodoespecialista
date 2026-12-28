@@ -177,8 +177,11 @@ def _roda(o: dict, af: dict, antes: dict, especialistas: list[dict], movidas: li
     st["base_corrigida"] += consertar_base(o)
 
 
-def aplicar(pacotes: dict[str, Any], cotacoes: list | None, old: dict | None, especialistas: list[dict]) -> dict:
-    """Aplica a regra nos pacotes (altera no lugar). Devolve um resumo só com números."""
+def aplicar(pacotes: dict[str, Any], cotacoes: list | None, old: dict | None, especialistas: list[dict],
+            sem_sga: list | None = None) -> dict:
+    """Aplica a regra nos pacotes (altera no lugar). Devolve um resumo só com números.
+
+    sem_sga (28/12): a lista do painel "Especialistas sem SGA" ([{"nome", "eq"}]); ver aplicar_sem_sga."""
     especialistas = [e for e in especialistas or [] if isinstance(e, dict) and e.get("nome")]
     if cotacoes is not None and len(cotacoes) < 100:  # 16/11: erro 500 do Power CRM (None = Power CRM falhou: vale a busca anterior)
         raise ErroBusca("Power CRM não respondeu (só %d cotações) — nada foi publicado; tente mais tarde" % len(cotacoes))
@@ -192,6 +195,18 @@ def aplicar(pacotes: dict[str, Any], cotacoes: list | None, old: dict | None, es
     for chave, o in pacotes.items():
         if chave.startswith("t:") and isinstance(o, dict):
             _roda(o, af, antes, especialistas, None, st)
+    lista = sem_sga_valida(sem_sga)
+    if lista:
+        st["sem_sga"] = 0
+        nomes = nomes_no_power(cotacoes)
+        antes_s = movidas_sem_sga_antes(old, lista) if cotacoes is None else {}
+        tirar: list[tuple] = []
+        if isinstance(pacotes.get("all"), dict):
+            _roda_sem_sga(pacotes["all"], nomes, antes_s, lista, mov, tirar, st)
+        for chave, o in pacotes.items():
+            if chave.startswith("t:") and isinstance(o, dict):
+                _roda_sem_sga(o, nomes, antes_s, lista, None, tirar, None)
+        _tirar_dos_pacotes_de_origem(pacotes, tirar)
     for sk in especialistas:  # liderado com acesso próprio: recebe as adesões movidas
         o = pacotes.get("e:" + N(sk["nome"]))
         if not isinstance(o, dict):
@@ -214,3 +229,140 @@ def aplicar(pacotes: dict[str, Any], cotacoes: list | None, old: dict | None, es
                 st["no_pacote_do_liderado"] += 1
         st["base_corrigida"] += consertar_base(o)
     return st
+
+
+# ---------------------------------------------------------------- especialistas sem SGA (28/12)
+# Pedido do Rafael (28/12): o especialista que não tem cadastro de voluntário no SGA (ex.: um liderado da Recreio) vende
+# pelo Power CRM e a adesão entra no SGA no nome de outra pessoa (o líder ou outro especialista). No comprovante de
+# adesões ela tem que estar no nome dele. A lista vem do painel (pacote "sem_sga", nunca no código: nomes da equipe).
+# Regra: adesão da equipe indicada, a partir de set/26, cuja cotação (venda concretizada) no Power CRM tem esse
+# especialista como afiliado OU como vendedor responsável, passa para ele, qualquer que seja o nome no SGA. Vale também
+# sobre a regra do liderado (afiliado). Sem Power CRM nesta busca, vale o que a busca anterior já tinha passado.
+
+def sem_sga_valida(lista: list | None) -> list[dict]:
+    r = []
+    for x in lista or []:
+        if isinstance(x, dict) and [w for w in N(x.get("nome")).split() if w not in PART] and N(x.get("eq")):
+            r.append({"nome": tc(x["nome"]), "eq": N(x["eq"])})
+    return r
+
+
+def bate_nome(nome: str, outro: str) -> bool:
+    """O 1º nome igual e, se a lista tem 2º nome, ele também aparece no nome do Power CRM."""
+    w = [x for x in N(nome).split() if x not in PART]
+    o = [x for x in N(re.sub(r"\s+SGA$", "", str(outro or "").strip(), flags=re.I)).split() if x not in PART]
+    return bool(w and o and w[0] == o[0] and all(x in o for x in w[1:2]))
+
+
+def nomes_no_power(cotacoes: list | None) -> dict[str, list[str]]:
+    """placa/chassi -> nomes (afiliado e vendedor responsável) das vendas concretizadas no Power CRM."""
+    r: dict[str, list[str]] = {}
+    for q in cotacoes or []:
+        if str(q.get("cardStatus")) != "5" or str(q.get("isShelved") or "N").upper() == "S":
+            continue
+        ns = [str(q.get(c) or "").strip() for c in ("nameAffiliate", "responsibleSalesman")]
+        ns = [n for n in ns if n]
+        if not ns:
+            continue
+        for k in (pl_(q.get("vehiclePlates")), pl_(q.get("vehicleChassi"))):
+            if k:
+                r.setdefault(k, []).extend(ns)
+    return r
+
+
+def movidas_sem_sga_antes(old: dict | None, lista: list[dict]) -> dict[tuple, str]:
+    """(mês, placa ou chassi) -> especialista sem SGA, das adesões que a busca anterior já tinha passado."""
+    r: dict[tuple, str] = {}
+    for a in (old or {}).get("ades") or []:
+        if a.get("esp_sga") and a.get("esp"):
+            for x in lista:
+                if N(a.get("t")) == x["eq"] and UK(a["esp"]) == UK(x["nome"]):
+                    r[(a.get("m"), pl_(a.get("pl")) or pl_(a.get("ch")))] = x["nome"]
+    return r
+
+
+def _roda_sem_sga(o: dict, nomes: dict, antes: dict, lista: list[dict], movidas: list | None, tirar: list,
+                  st: dict | None) -> None:
+    am = o.get("meses_ad") or []
+    vi = o.get("val_ate", -1)
+    va_ate = am[vi] if am else ""
+    nb = _tamanho_base(o, am)
+    lideres = {t: UK(n) for t, n in (o.get("leaders") or {}).items()}
+    for a in o.get("ades") or []:
+        if (a.get("m") or "") < DESDE or a.get("m") not in am:
+            continue
+        t = N(a.get("t"))
+        cand = [x for x in lista if x["eq"] == t]
+        if not cand or not t:
+            continue
+        chave = pl_(a.get("pl")) or pl_(a.get("ch"))
+        no_power = nomes.get(pl_(a.get("pl"))) or nomes.get(pl_(a.get("ch"))) or []
+        novo = next((x["nome"] for x in cand for n in no_power if bate_nome(x["nome"], n)), None)
+        if not novo and not nomes:
+            novo = antes.get((a.get("m"), chave))
+        if not novo or N(novo) == N(a.get("esp")):
+            continue
+        de = a.get("esp") or ""
+        sga = a.get("esp_sga") or de
+        if a.get("esp_sga"):
+            veio_do_lider = False  # a regra do liderado já tinha passado do líder para outro liderado
+        elif lideres.get(t) == UK(de):
+            veio_do_lider = True
+        elif UK(de) in set(lideres.values()):
+            continue  # no nome do líder de outra equipe: fica como está
+        else:
+            veio_do_lider = False
+        i = am.index(a["m"])
+        okv = 1 if (a.get("ok") and a["m"] <= va_ate) else 0
+        ser = o.setdefault("series", {})
+        T = a.get("t") or t
+        passos = ((T + "|propria", -1), (T + "|liderados", 1)) if veio_do_lider else ((T + "|lid:" + N(de), -1),)
+        for kk, d in passos + ((T + "|lid:" + N(novo), 1),):
+            s = ser.get(kk)
+            if s is None:
+                if d < 0:
+                    continue
+                s = ser[kk] = dict({f: zeros(len(am)) for f in CAMPOS}, base=zeros(nb))
+            s["ad"][i] = max(0, s["ad"][i] + d)
+            s["va"][i] = max(0, s["va"][i] + d * okv)
+        ve = o.setdefault("vesp", {}).setdefault(T, {})
+        zl = ve.get(N(de))
+        if zl:
+            zl["ad"][i] = max(0, zl["ad"][i] - 1)
+            zl["va"][i] = max(0, zl["va"][i] - okv)
+        zn = ve.setdefault(N(novo), {f: zeros(len(am)) for f in CAMPOS})
+        zn["ad"][i] += 1
+        zn["va"][i] += okv
+        a["esp_sga"] = sga
+        a["esp"] = novo
+        if st is not None:
+            st["sem_sga"] += 1
+        if movidas is not None:
+            if not veio_do_lider:
+                tirar.append((a["m"], chave, N(de)))
+            movidas[:] = [m for m in movidas if (m.get("m"), pl_(m.get("pl")) or pl_(m.get("ch"))) != (a["m"], chave)]
+            movidas.append(dict(a))
+
+
+def _tirar_dos_pacotes_de_origem(pacotes: dict, tirar: list[tuple]) -> None:
+    """A adesão que saiu de um especialista (não líder) sai também do pacote pessoal dele."""
+    if not tirar:
+        return
+    alvo = set(tirar)
+    for chave, o in pacotes.items():
+        if not chave.startswith("e:") or not isinstance(o, dict) or o.get("cart"):
+            continue
+        am = o.get("meses_ad") or []
+        va_ate = am[o.get("val_ate", -1)] if am else ""
+        fica = []
+        for a in o.get("ades") or []:
+            if (a.get("m"), pl_(a.get("pl")) or pl_(a.get("ch")), N(a.get("esp"))) in alvo and a.get("m") in am:
+                s = ((o.get("series") or {}).get("ALL|equipe") or {})
+                j = am.index(a["m"])
+                for f, d in (("ad", 1), ("va", 1 if (a.get("ok") and a["m"] <= va_ate) else 0)):
+                    if isinstance(s.get(f), list) and len(s[f]) > j:
+                        s[f][j] = max(0, s[f][j] - d)
+                continue
+            fica.append(a)
+        if "ades" in o:
+            o["ades"] = fica

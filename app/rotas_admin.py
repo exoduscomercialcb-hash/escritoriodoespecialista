@@ -18,7 +18,7 @@ from .meta_batida import aplicar_meta_batida
 from .reativacao import guardar_lista
 from .cadastro import MODELO_PLANILHA, criar_pre_cadastro, importar_planilha, planilha_de_cadastros
 from .config import EQUIPES, SITUACOES, TIPOS
-from .dados import importar_sistema_atual, ligar_especialista, resumo_da_importacao
+from .dados import gravar_sem_sga, importar_sistema_atual, ligar_especialista, lista_sem_sga, resumo_da_importacao
 from .db import Pessoa
 from .dependencias import banco, config, exige_json, exige_painel
 from .servicos import (atualizar_pessoa, data_do_filtro, excluir_pessoa, lideres, limpar_espacos, pessoa_para_json,
@@ -64,6 +64,12 @@ class CorpoVerComo(BaseModel):
 class CorpoLigar(BaseModel):
     pessoa_id: int
     especialista: str = ""  # vazio desliga
+
+
+class CorpoSemSGA(BaseModel):
+    nome: str
+    equipe: str
+    retirar: bool = False
 
 
 class CorpoMetaBatida(BaseModel):
@@ -186,6 +192,22 @@ def ligar(corpo: CorpoLigar, db: Session = Depends(banco), quem: Pessoa = Depend
     if quem.tipo != "admin":
         raise HTTPException(403, "Só o administrador liga cadastros aos dados.")
     return ligar_especialista(db, corpo.pessoa_id, corpo.especialista, quem)
+
+
+@rotas_admin.get("/sem-sga")
+def ver_sem_sga(db: Session = Depends(banco), quem: Pessoa = Depends(exige_painel)):
+    """Especialistas sem SGA (28/12; só o administrador)."""
+    if quem.tipo != "admin":
+        raise HTTPException(403, "Só o administrador vê a lista de especialistas sem SGA.")
+    return lista_sem_sga(db)
+
+
+@rotas_admin.post("/sem-sga", dependencies=[Depends(exige_json)])
+def mudar_sem_sga(corpo: CorpoSemSGA, db: Session = Depends(banco), quem: Pessoa = Depends(exige_painel)):
+    """Põe ou tira um especialista da lista: as adesões dele no Power CRM ficam no nome dele (só o administrador)."""
+    if quem.tipo != "admin":
+        raise HTTPException(403, "Só o administrador muda a lista de especialistas sem SGA.")
+    return gravar_sem_sga(db, corpo.nome, corpo.equipe, corpo.retirar)
 
 
 @rotas_admin.get("/atualizacoes")

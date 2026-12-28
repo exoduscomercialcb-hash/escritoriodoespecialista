@@ -590,6 +590,26 @@ def test_meta_batida_no_painel(tmp_path, navegador):
         ctx.close()
 
 
+def test_especialista_sem_sga_no_painel(tmp_path, navegador):
+    """28/12: o administrador põe e tira um especialista sem SGA da lista (nome inventado)."""
+    with _subir_servidor(tmp_path / "teste.db", lambda s: None) as url:
+        ctx, pg, erros = _pagina(navegador, 390)
+        pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+        pg.click('#home a[data-painel="1"]')
+        pg.click('[data-adm="atu"]')
+        pg.click("#boxSemSga summary")
+        expect(pg.locator("#semSgaLista")).to_contain_text("Nenhum especialista na lista.")
+        pg.fill("#semSgaNome", "Marcos Inventado")
+        pg.select_option("#semSgaEquipe", "Recreio")
+        pg.click("#semSgaAdd")
+        expect(pg.locator("#semSgaLista")).to_contain_text("Marcos Inventado · RECREIO")
+        pg.click("#semSgaLista button")
+        expect(pg.locator("#semSgaLista")).to_contain_text("Nenhum especialista na lista.")
+        assert _sem_rolagem_lateral(pg)
+        assert not erros, erros
+        ctx.close()
+
+
 # ---------------------------------------------------------------- Painel > Atualizações > Dados do sistema atual: ligar
 
 def test_ligar_cadastro_ao_especialista_no_painel(tmp_path, navegador):
