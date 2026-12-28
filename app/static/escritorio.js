@@ -320,6 +320,8 @@
     $('atuPrints').hidden = EU.pessoa.tipo !== 'admin';
     $('boxConferir').hidden = EU.pessoa.tipo !== 'admin';
     $('boxMeta').hidden = EU.pessoa.tipo !== 'admin';
+    $('boxSemSga').hidden = EU.pessoa.tipo !== 'admin';
+    if (EU.pessoa.tipo === 'admin') carregarSemSga();
     $('boxReat').hidden = EU.pessoa.tipo !== 'admin';
     const pausa = $('atuPausa');
     $('atuPausaBox').hidden = !r.sga_pausado;
@@ -548,6 +550,30 @@
   $('metaForm').addEventListener('submit', ev => { ev.preventDefault(); enviarMeta(false); });
   $('metaGravar').addEventListener('click', () => enviarMeta(true));
   $('metaMes').addEventListener('change', () => { $('metaGravar').hidden = true; });
+
+  /* 28/12: especialistas sem SGA (as adesões dele no Power CRM ficam no nome dele) */
+  function desenharSemSga(r) {
+    const lista = r.lista || [];
+    $('semSgaLista').replaceChildren(...(lista.length ? lista.map(x => {
+      const b = h('button', { class: 'btn sm', type: 'button' }, 'Retirar');
+      b.addEventListener('click', () => mudarSemSga(x.nome, x.eq, true, b));
+      return h('div', { class: 'row lig-row' }, h('span', { class: 'lig-nome' }, x.nome + ' · ' + x.eq), b);
+    }) : [h('p', { class: 'hint' }, 'Nenhum especialista na lista.')]));
+  }
+  async function carregarSemSga() {
+    if (!$('semSgaEquipe').options.length) $('semSgaEquipe').replaceChildren(...opcoesSelect(OP.equipes.map(e => ({ id: e, nome: e })), '', 'Equipe…'));
+    try { desenharSemSga(await api('/api/admin/sem-sga')); } catch (e) { toast(e.message); }
+  }
+  async function mudarSemSga(nome, equipe, retirar, botao) {
+    botao.disabled = true;
+    try {
+      desenharSemSga(await api('/api/admin/sem-sga', { corpo: { nome, equipe, retirar } }));
+      toast(retirar ? 'Retirado da lista.' : 'Adicionado. Vale a partir da próxima busca completa.');
+      if (!retirar) $('semSgaNome').value = '';
+    } catch (e) { toast(e.message); }
+    botao.disabled = false;
+  }
+  $('semSgaForm').addEventListener('submit', ev => { ev.preventDefault(); mudarSemSga($('semSgaNome').value, $('semSgaEquipe').value, false, $('semSgaAdd')); });
 
   /* Acessos */
   async function prepararAcessos() {

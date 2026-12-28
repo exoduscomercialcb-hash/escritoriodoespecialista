@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from .. import banco_pagina as bp
 from ..atualizacoes import (HORARIOS_SGA, TRAVA_SGA, concluir, iniciar, proximo_horario_sga, trava_ativa, travar)
 from ..config import FUSO, Config
-from ..dados import N, chaves, guardar, ler
+from ..dados import N, SEM_SGA, chaves, guardar, ler
 from ..reativacao import confirmadas, juntar_no_reat
 from ..db import Atualizacao, Pacote, Trava
 from ..fontes.powercrm import ClientePowerCRM, PowerCRMErro
@@ -173,7 +173,9 @@ def busca_completa(Sessao, cfg: Config, *, tipo: str = "agendada", pessoa_id: in
                 entrada = montar_entrada(db, sga=sga, powercrm=powercrm, http_bi=http_bi)
                 saida = rodar(entrada)
                 # regra do liderado (09/11): como o liderado_pc.py, que o sistema atual roda logo depois do script
-                lid = aplicar_liderados(saida.pacotes or {}, saida.cotacoes, entrada.old, entrada.especialistas)
+                # especialistas sem SGA (28/12): lista do painel, pacote "sem_sga"
+                lid = aplicar_liderados(saida.pacotes or {}, saida.cotacoes, entrada.old, entrada.especialistas,
+                                        ler(db, SEM_SGA) or [])
                 log.info("busca: liderados %s", lid)
                 gravados = gravar_saida(db, saida, inicio)
                 if clientes is None:  # e-mails dos cancelados novos (app/avisos.py; não levanta erro; modo em EMAILS_CANCELADOS)

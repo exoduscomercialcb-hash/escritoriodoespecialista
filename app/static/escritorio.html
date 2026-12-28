@@ -141,6 +141,18 @@
             <div id="metaResultado" role="status"></div>
           </div>
         </details>
+        <details class="adm-box" id="boxSemSga" hidden>
+          <summary>Especialistas sem SGA</summary>
+          <div class="box-in">
+            <p class="legend">Para o especialista que vende pelo Power CRM mas não tem cadastro de voluntário no SGA. Nas adesões da equipe dele em que o Power CRM o tem como <b>afiliado</b> ou como <b>vendedor responsável</b>, a adesão passa para o nome dele no card <b>Comprovante de adesões</b> (e nas séries da equipe), qualquer que seja o nome no SGA. Vale a partir da próxima busca completa.</p>
+            <form class="row" id="semSgaForm">
+              <input class="field" id="semSgaNome" type="text" autocomplete="off" placeholder="Nome e sobrenome como no Power CRM" aria-label="Nome do especialista" required>
+              <select class="field" id="semSgaEquipe" aria-label="Equipe" required></select>
+              <button class="primary" type="submit" id="semSgaAdd">Adicionar</button>
+            </form>
+            <div id="semSgaLista" role="status"></div>
+          </div>
+        </details>
         <h2 class="adm-h">Histórico</h2>
         <div class="tscroll"><table class="vtab" id="atuHistorico"></table></div>
         <details class="adm-box" id="boxSistemaAtual">
