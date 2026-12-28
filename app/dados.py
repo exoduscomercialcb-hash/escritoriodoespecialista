@@ -249,9 +249,26 @@ def _chave_do_pacote(db: Session, p: Pessoa, nome: str | None = None) -> str | N
     return "e:" + nome if nome and db.get(Pacote, "e:" + nome) is not None else None
 
 
-def _lista(db: Session, nome: str) -> dict:
+def _placa(pl) -> str:
+    return re.sub(r"[^A-Z0-9]", "", N(pl))
+
+
+def placas_fora_do_remarketing(db: Session) -> set[str]:
+    """Placas que não podem estar na lista do remarketing (estático), pedido do Rafael de 28/12.
+
+    São as da Evolução da base (Remarketing dinâmico, `all.canc`) que estão inadimplentes, inativas, em retirada ou
+    que voltaram a ficar ativas (`st` preenchido, com ou sem `rs`). Os cancelados recentes (sem `st`) não entram.
+    """
+    canc = (ler(db, "all") or {}).get("canc") or []
+    return {_placa(c.get("pl")) for c in canc if isinstance(c, dict) and c.get("st") and _placa(c.get("pl"))}
+
+
+def _lista(db: Session, nome: str, fora: set[str] | None = None) -> dict:
     esp = ler(db, "esp:" + nome) or {}
-    return {"nome": esp.get("nome") or nome, "equipes": esp.get("eqs") or [], "rows": ler(db, "rm:" + nome) or []}
+    rows = ler(db, "rm:" + nome) or []
+    if fora:
+        rows = [r for r in rows if _placa(r.get("pl")) not in fora]
+    return {"nome": esp.get("nome") or nome, "equipes": esp.get("eqs") or [], "rows": rows}
 
 
 def _tokens_gas(db: Session, p: Pessoa, equipes: set[str], especialistas: set[str]) -> dict:
@@ -295,8 +312,9 @@ def pacote_da_pessoa(db: Session, p: Pessoa) -> dict:
             equipes = {N(eq)} if N(eq) else set()
     busca = ler(db, "busca") or {}
     info = ler(db, "importacao") or {}
+    fora = placas_fora_do_remarketing(db) if nomes else set()
     orfaos = (ler(db, "comp_orfaos") or []) if p.tipo in {"admin", "coordenacao", "financeiro"} else []
-    return {"perfil": perfil, "pacote": pacote, "specs": [_lista(db, n) for n in nomes], "comp_orfaos": orfaos,
+    return {"perfil": perfil, "pacote": pacote, "specs": [_lista(db, n, fora) for n in nomes], "comp_orfaos": orfaos,
             "motivos": ler(db, "motivos"), "rtcfg": ler(db, "rtcfg"),
             "gas": _tokens_gas(db, p, equipes, set(nomes)),
             "dados_de": busca.get("feita_em") or info.get("gerado_em")}

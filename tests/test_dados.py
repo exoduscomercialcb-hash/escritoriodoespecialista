@@ -271,3 +271,23 @@ def test_comprovantes_sem_adesao_so_para_a_gestao(admin, novo_cliente, db):
     c = novo_cliente()
     entrar(c, "fulano@exemplo.com.br")
     assert c.get("/api/dados").json()["comp_orfaos"] == []
+
+
+def test_placa_inadimplente_retirada_ou_ativa_sai_do_remarketing_estatico(admin, novo_cliente, db):
+    """28/12: placa que está na Evolução da base como inadimplente, inativo, retirada ou ativo de novo não pode
+    aparecer na lista do remarketing; cancelado recente (sem situação) continua. Placas inventadas."""
+    exp = copy.deepcopy(EXPORTACAO)
+    exp["especialistas"][0]["rows"] = [{"n": "UM INVENTADO", "pl": "TST1A01"}, {"n": "DOIS INVENTADO", "pl": "tst-1a02"},
+                                       {"n": "TRES INVENTADO", "pl": "TST1A03"}, {"n": "QUATRO INVENTADO", "pl": "TST1A04"},
+                                       {"n": "CINCO INVENTADO", "pl": "TST1A05"}, {"n": "SEIS INVENTADO"}]
+    exp["evo"]["all"]["canc"] = [{"pl": "TST1A01", "st": "inad"}, {"pl": "TST-1A02", "st": "ret"},
+                                 {"pl": "TST1A03", "st": "inad", "rs": {"tp": "reativado"}}, {"pl": "TST1A04"},
+                                 {"pl": "TST1A06", "st": "inat"}, {"st": "inad"}]
+    _importar(admin, exp)
+    criar_pessoa(db, nome="Fulano de Tal Inventado", email="fulano@exemplo.com.br", tipo="especialista", equipe="Lua")
+    c = novo_cliente()
+    entrar(c, "fulano@exemplo.com.br")
+    esperado = ["QUATRO INVENTADO", "CINCO INVENTADO", "SEIS INVENTADO"]
+    assert [r["n"] for r in c.get("/api/dados").json()["specs"][0]["rows"]] == esperado
+    geral = {s["nome"]: s for s in admin.get("/api/dados").json()["specs"]}
+    assert [r["n"] for r in geral["Fulano Inventado"]["rows"]] == esperado
