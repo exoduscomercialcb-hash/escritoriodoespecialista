@@ -1279,6 +1279,20 @@ async function renderCP() {
   CP.rep.tabs.push({ t: 'Resumo por especialista', nota: 'A receber = valor pago (lançado pelo financeiro ou, se não houver, o do comprovante) − desconto da instalação do rastreador (base ' + brl(50) + ', residência ' + brl(100) + ', Região dos Lagos ' + brl(LAGOS_VAL) + ') − já pago · baixa = pagamento conferido e validado pelo financeiro', head: ['Especialista'].concat(todos ? ['Equipe'] : [], ['Adesões', 'Comprovante enviado', 'Sem comprovante', 'Aguardando baixa', 'Com baixa', 'Desconto instalação', 'Já pago', 'A receber']), r: todos ? [2, 3, 4, 5, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8],
     body: gl.map(o => [o.esp].concat(todos ? [d.nomes[o.t] || o.t || '—'] : [], resCols(o), [o.desc ? '− ' + brl(o.desc) : '—', o.ja ? '− ' + brl(o.ja) : '—', brl(o.rec)])),
     foot: ['Total'].concat(todos ? [''] : [], resCols(tot), [tot.desc ? '− ' + brl(tot.desc) : '—', tot.ja ? '− ' + brl(tot.ja) : '—', brl(tot.rec)]) });
+  // 29/12 (Rafael): ticket médio por mês das adesões pagas (com comprovante anexado ou valor lançado), só para o administrador;
+  // segue a equipe e o especialista escolhidos, todos os meses desde CP_DESDE
+  $('cpTkBox').hidden = !coord;
+  if (coord) {
+    const TK = {};
+    (d.ades || []).filter(a => a.m >= CP_DESDE && (!CP.team || a.t === CP.team) && (!CP.esp || a.esp === CP.esp)).forEach(r => {
+      const c = cpCalc(r); if (!c.tem || !(c.v > 0)) return;
+      const o = TK[r.m] || (TK[r.m] = { n: 0, v: 0, liq: 0, cota: 0, nc: 0 }); o.n++; o.v += c.v; o.liq += c.v - c.desc;
+      if (r.cota > 0) { o.cota += r.cota; o.nc++; }
+    });
+    const tm = Object.keys(TK).sort().reverse();
+    $('cpTkS').textContent = (teamName || 'Todas as equipes') + (CP.esp ? ' · ' + CP.esp : '') + ' · só adesões pagas (comprovante anexado ou valor lançado pelo financeiro) · ticket médio = valor pago ÷ adesões pagas · mensalidade média = mensalidade da cotação no Power CRM';
+    $('cpTk').innerHTML = tm.length ? `<table class="vtab"><thead><tr><th>Mês</th><th class="r">Adesões pagas</th><th class="r">Total pago</th><th class="r">Ticket médio</th><th class="r">Ticket médio sem instalação</th><th class="r">Mensalidade média</th></tr></thead><tbody>${tm.map(k => { const o = TK[k]; return `<tr><td>${esc(mlab(k))}</td><td class="r num">${nf(o.n)}</td><td class="r num">${brl(o.v)}</td><td class="r num"><b>${brl(o.v / o.n)}</b></td><td class="r num">${brl(o.liq / o.n)}</td><td class="r num">${o.nc ? brl(o.cota / o.nc) : '—'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="empty">Nenhuma adesão paga nesta seleção.</p>';
+  }
   // lista
   const dnum = x => { const m = String(x || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? +(m[3] + m[2] + m[1]) : 0; };
   const COLS = [

@@ -706,6 +706,11 @@ def test_comprovantes_em_tela_cheia_e_ja_pago_em_lote(servidor_com_dados, navega
     stat = lambda nome: pg.locator("#cpStats .stat", has=pg.locator(f'span:text-is("{nome}")')).locator("b")  # noqa: E731
     expect(stat("Total a receber")).to_have_text("R$\xa0300,00")
     expect(stat("Já pago")).to_have_text("0 · −R$\xa00,00")
+    # 29/12: ticket médio por mês das adesões pagas, só para o administrador
+    linha_tk = pg.locator("#cpTk tbody tr")
+    expect(linha_tk).to_have_count(1)
+    expect(linha_tk.locator("td").nth(1)).to_have_text("1")
+    expect(linha_tk.locator("td").nth(3)).to_have_text("R$\xa0300,00")
     largura = pg.evaluate("() => document.querySelector('#cpView').getBoundingClientRect().width")
     assert largura > 1500, largura  # antes ficava em 1240 px
     linha = pg.locator("#cpList tr", has=pg.locator('input[data-sel="TST2B01"]'))
