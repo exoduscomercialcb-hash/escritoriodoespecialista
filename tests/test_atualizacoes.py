@@ -250,3 +250,17 @@ def test_power_crm_insiste_mais_antes_de_desistir(caplog):
                                espera=esperas.append)
     with pytest.raises(PowerCRMErro, match="recusou o token"):
         recusado.pagina("2026-11-01", "2026-11-30", 0)  # token recusado: não insiste
+
+
+def test_buscas_a_mais_no_ultimo_dia_da_mensagem_dos_inativos():
+    """29/12: em 30/12 a busca roda também às 10:00, 13:00 e 17:00, para quem reativou sair da relação de inativos
+    antes do fim da mensagem (18h). Nos outros dias, só 06:00 e 16:00."""
+    sp = timezone(timedelta(hours=-3))
+    utc = timezone.utc
+    assert atu.proximo_horario_sga(datetime(2026, 12, 29, 17, 0, tzinfo=sp)) == datetime(2026, 12, 30, 9, 0, tzinfo=utc)
+    assert atu.proximo_horario_sga(datetime(2026, 12, 30, 7, 0, tzinfo=sp)) == datetime(2026, 12, 30, 13, 0, tzinfo=utc)
+    assert atu.proximo_horario_sga(datetime(2026, 12, 30, 11, 0, tzinfo=sp)) == datetime(2026, 12, 30, 16, 0, tzinfo=utc)
+    assert atu.proximo_horario_sga(datetime(2026, 12, 30, 14, 0, tzinfo=sp)) == datetime(2026, 12, 30, 19, 0, tzinfo=utc)
+    assert atu.proximo_horario_sga(datetime(2026, 12, 30, 16, 30, tzinfo=sp)) == datetime(2026, 12, 30, 20, 0, tzinfo=utc)
+    assert atu.proximo_horario_sga(datetime(2026, 12, 30, 17, 30, tzinfo=sp)) == datetime(2026, 12, 31, 9, 0, tzinfo=utc)
+    assert atu.proximo_horario_sga(datetime(2026, 12, 31, 7, 0, tzinfo=sp)) == datetime(2026, 12, 31, 19, 0, tzinfo=utc)

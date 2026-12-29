@@ -6,7 +6,7 @@ até o próximo horário agendado. Ver a regra completa no AGENTS.md.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -23,6 +23,14 @@ log = logging.getLogger("escritorio")
 TRAVA_SGA = "sga_bloqueado"
 # Horários da busca completa do SGA (Brasília): 06:00 e 16:00 (decisão do Rafael, 10/11).
 HORARIOS_SGA = (time(6, 0), time(16, 0))
+# Buscas a mais em dias de campanha (Brasília). 30/12/2026: mensagem dos inativos vale até 18h; quem reativa sai da
+# relação de inativos (vira "ativo novamente") na busca seguinte, então rodamos mais vezes nesse dia (pedido do Rafael, 29/12).
+HORARIOS_EXTRAS = {date(2026, 12, 30): (time(10, 0), time(13, 0), time(17, 0))}
+
+
+def horarios_do_dia(dia: date) -> tuple[time, ...]:
+    """Os horários da busca completa nesse dia, em ordem."""
+    return tuple(sorted({*HORARIOS_SGA, *HORARIOS_EXTRAS.get(dia, ())}))
 FONTES = {"sga": "SGA", "powercrm": "Power CRM", "bi": "BI Brasil Atuarial", "drive": "Google Drive",
           "email": "E-mails de cancelados"}
 INTERVALO_DO_TESTE_DE_PARTIDA = timedelta(hours=12)
@@ -58,7 +66,7 @@ def proximo_horario_sga(depois_de: datetime | None = None) -> datetime:
     base = (depois_de or agora()).astimezone(FUSO)
     for dias in range(0, 3):
         dia = (base + timedelta(days=dias)).date()
-        for h in HORARIOS_SGA:
+        for h in horarios_do_dia(dia):
             candidato = datetime.combine(dia, h, tzinfo=FUSO)
             if candidato > base:
                 return candidato.astimezone(timezone.utc)
