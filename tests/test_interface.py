@@ -276,6 +276,42 @@ def servidor_com_dados(tmp_path_factory):
         yield url
 
 
+@pytest.fixture(scope="module")
+def servidor_inativo_com_whatsapp(tmp_path_factory):
+    pacote = dict(PACOTE_ALL, canc=[_cancelado("JOANA Inativa Inventada", "TST1A07", "9007", "2026-12-12", st="inat")])
+
+    def preparar(s):
+        guardar(s, "all", pacote, "importacao")
+    with _subir_servidor(tmp_path_factory.mktemp("banco_inativo") / "teste.db", preparar) as url:
+        yield url
+
+
+@pytest.mark.parametrize("agora,abre", [("2026-12-30T17:59:00-03:00", True), ("2026-12-30T18:00:00-03:00", False)])
+def test_whatsapp_do_inativo_abre_com_a_mensagem_da_virada_ate_o_prazo(servidor_inativo_com_whatsapp, navegador,
+                                                                        agora, abre):
+    """29/12: o botão do inativo na Evolução da base abre com a mensagem e o primeiro nome até 30/12 às 18h
+    (Brasília); depois disso não abre nada."""
+    from datetime import datetime
+    ctx, pg, erros = _pagina(navegador)
+    pg.clock.set_fixed_time(datetime.fromisoformat(agora))
+    url = servidor_inativo_com_whatsapp
+    pg.goto(url + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")
+    pg.click('#home [data-go="evo"]')
+    card = pg.locator("#cancList article.cx.inat")
+    if abre:
+        href = card.locator("a.btn.wa").get_attribute("href")
+        assert href.startswith("https://wa.me/5521900000007?text=")
+        from urllib.parse import unquote
+        texto = unquote(href.split("?text=", 1)[1])
+        assert texto.startswith("Olá, Joana! 👋\n\nNão passe a virada de ano")
+        assert "*amanhã (30/12), às 18h*" in texto and texto.endswith("Exodus Benefícios 💙")
+    else:
+        expect(card.locator("a.btn.wa")).to_have_count(0)
+        expect(card.locator(".btn.wa.off")).to_have_text("Condição encerrada")
+    assert not erros, erros
+    ctx.close()
+
+
 def test_cards_do_admin_com_cancelados_de_cada_tipo(servidor_com_dados, navegador):
     ctx, pg, erros = _pagina(navegador)
     pg.goto(servidor_com_dados + f"/teste/entrar?email={ADMIN}&nome=Admin%20Teste")

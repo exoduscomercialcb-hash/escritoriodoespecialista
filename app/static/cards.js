@@ -140,6 +140,25 @@ function message(r) {
     'Quer garantir essa promoção com esse veículo ou com um novo? *É só digitar SIM aqui!*';
 }
 const waLink = r => 'https://wa.me/' + r.wa + '?text=' + encodeURIComponent(message(r));
+/* Inativos da Evolução da base: mensagem da virada do ano (pedido do Rafael, 29/12). Depois do prazo, o botão não abre nada. */
+const INAT_FIM = Date.parse('2026-12-30T18:00:00-03:00');
+function msgInativo(r) {
+  const pn = firstName(r.n);
+  return 'Olá, ' + (pn || 'associado') + '! 👋\n\n' +
+    'Não passe a virada de ano com seu veículo desprotegido.\n\n' +
+    'Verifiquei que ele está *sem proteção* no momento.\n\n' +
+    'A boa notícia: excepcionalmente, conseguimos *isentar a vistoria por vídeo* para facilitar sua regularização.\n\n' +
+    '⏰ Condição válida só até *amanhã (30/12), às 18h*.\n\n' +
+    'É rápido e simples. Basta clicar:\n\n' +
+    '👉 wa.me/5521997363347?text=Regularizar\n\n' +
+    'Exodus Benefícios 💙';
+}
+function waStatus(r) {
+  if (!r.wa) return '<span class="btn wa off">Sem celular válido</span>';
+  if (r.st !== 'inat') return `<a class="btn wa" href="https://wa.me/${esc(r.wa)}" target="_blank" rel="noopener">Abrir WhatsApp</a>`;
+  if (Date.now() >= INAT_FIM) return '<span class="btn wa off">Condição encerrada</span>';
+  return `<a class="btn wa" href="https://wa.me/${esc(r.wa)}?text=${encodeURIComponent(msgInativo(r))}" target="_blank" rel="noopener">Abrir WhatsApp</a>`;
+}
 
 /* ---------- Evolução da base (líderes e coordenação) ---------- */
 const EVO_LEAD_IDS = [38, 44, 61, 70, 71, 79, 81];
@@ -292,7 +311,7 @@ function renderCanc() {
       ${r.st === 'ret' && !r.rs ? (r.rr && r.rr.ok ? `<p class="rrbox ok"><b>Rastreador desvinculado: já pode fazer nova adesão.</b><span>${esc(r.rr.st)}${r.rr.d ? ' em ' + esc(r.rr.d) : ''} · atendimento de remoção do rastreador no SGA</span></p>`
         : `<p class="rrbox no"><b>Rastreador ainda vinculado: não pode fazer nova adesão.</b><span>${r.rr && r.rr.st ? esc(r.rr.st) + (r.rr.d ? ' em ' + esc(r.rr.d) : '') + ' · atendimento de remoção do rastreador no SGA' : 'Sem atendimento de remoção do rastreador no SGA'}</span></p>`) : ''}
       ${r.rs ? `<div class="resg-ok">${RS_IC}<div><b>Voltou a ficar ativo!</b><span>Ativo novamente em ${esc(String(r.rs.dc || '').split('-').reverse().join('/'))}${r.rs.sit ? ' · ' + esc(r.rs.sit) + ' no SGA' : ''}.</span></div></div>`
-        : `<div class="actions" data-st-wa>${r.wa ? `<a class="btn wa" href="https://wa.me/${esc(r.wa)}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : '<span class="btn wa off">Sem celular válido</span>'}</div>`}
+        : `<div class="actions" data-st-wa>${waStatus(r)}</div>`}
     </article>`;
     }
     const why = cancMotivo(r), mid = cancCoord(r), bad = why.length > 0 && !mid, rs = r.rs || null;
