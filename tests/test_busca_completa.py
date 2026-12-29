@@ -186,3 +186,11 @@ def test_creditos_fixados_e_plantao_por_condicao_vem_da_importacao(admin, app, d
     db.expire_all()
     e = bc.montar_entrada(db, sga=None, powercrm=None, http_bi=None)
     assert e.creditos_fixados == exp["creditos_fixados"] and e.plt_cond == exp["plt_cond"]
+
+
+def test_agendador_roda_as_buscas_a_mais_de_30_12(db):
+    """29/12: em 30/12 o agendador também roda às 10:00, 13:00 e 17:00 de Brasília."""
+    assert bc.ultimo_horario_sga(datetime(2026, 12, 30, 10, 5, tzinfo=SP)) == datetime(2026, 12, 30, 13, 0, tzinfo=timezone.utc)
+    assert bc.ultimo_horario_sga(datetime(2026, 12, 30, 17, 5, tzinfo=SP)) == datetime(2026, 12, 30, 20, 0, tzinfo=timezone.utc)
+    assert bc.ultimo_horario_sga(datetime(2026, 12, 31, 10, 5, tzinfo=SP)) == datetime(2026, 12, 31, 9, 0, tzinfo=timezone.utc)
+    assert bc.busca_devida(db, datetime(2026, 12, 30, 13, 10, tzinfo=SP)) is True

@@ -1,6 +1,6 @@
 """A busca completa: monta a entrada a partir do banco, roda o script adaptado e grava os pacotes.
 
-Quem chama: o agendador (todo dia às 06:00 e às 16:00 de Brasília, ver HORARIOS_SGA) e o botão
+Quem chama: o agendador (todo dia às 06:00 e às 16:00 de Brasília, ver HORARIOS_SGA e HORARIOS_EXTRAS) e o botão
 "Rodar a busca agora" do painel do administrador. As duas portas respeitam as mesmas travas:
 - SGA pausado (BLOQUEADO ou login recusado duas vezes): não chama o SGA até o próximo horário agendado;
 - uma busca de cada vez (trava "busca_rodando" no banco, que vence sozinha depois de 2 horas);
@@ -18,7 +18,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import banco_pagina as bp
-from ..atualizacoes import (HORARIOS_SGA, TRAVA_SGA, concluir, iniciar, proximo_horario_sga, trava_ativa, travar)
+from ..atualizacoes import (TRAVA_SGA, concluir, horarios_do_dia, iniciar, proximo_horario_sga, trava_ativa, travar)
 from ..config import FUSO, Config
 from ..dados import N, SEM_SGA, chaves, guardar, ler
 from ..reativacao import confirmadas, juntar_no_reat
@@ -67,7 +67,7 @@ def ultimo_horario_sga(ate: datetime | None = None) -> datetime:
     base = (ate or agora()).astimezone(FUSO)
     for dias in range(0, 3):
         dia = (base - timedelta(days=dias)).date()
-        for h in sorted(HORARIOS_SGA, reverse=True):
+        for h in reversed(horarios_do_dia(dia)):
             candidato = datetime.combine(dia, h, tzinfo=FUSO)
             if candidato <= base:
                 return candidato.astimezone(timezone.utc)
