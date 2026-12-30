@@ -27,14 +27,13 @@ ESTATICOS = Path(__file__).parent / "static"
 PAGINA = ESTATICOS / "escritorio.html"
 PAGINA_CARDS = Path(__file__).parent / "paginas" / "cards.html"  # gerada da página atual (ver AGENTS.md)
 RTCFG_PADRAO = (Path(__file__).parent / "paginas" / "rtcfg_padrao.json").read_text(encoding="utf-8")
-# 10/12 (Rafael): o envio de prints de outubro foi reaberto. O prazo de cada mês vem do rtcfg importado do sistema atual;
-# os meses daqui ficam sem prazo (a página deixa enviar). Para fechar de novo, tire o mês desta lista.
-PRINTS_REABERTOS = {"2026-10"}
+# 30/12 (Rafael): "não trave mais nenhum print". O envio de prints de reativação não tem mais prazo em nenhum mês: o
+# rtcfg (importado do sistema atual ou o padrão) vai para a página sem os prazos. Antes (10/12) só outubro era reaberto.
 
 
 def _rtcfg_da_pagina(rtcfg) -> str:
     cfg = json.loads(RTCFG_PADRAO) if rtcfg is None else dict(rtcfg)
-    cfg["prazos"] = {m: p for m, p in (cfg.get("prazos") or {}).items() if m not in PRINTS_REABERTOS}
+    cfg["prazos"] = {}
     return _bloco_json(cfg)
 # A página dos cards carrega a biblioteca de PDF (jsdelivr), as fontes do Google e envia prints e comprovantes pelo
 # Apps Script do Google; desenha com estilos dentro do HTML. Só esses endereços ficam liberados.
