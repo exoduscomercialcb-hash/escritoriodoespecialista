@@ -14,6 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .banco_pagina import importar_colecoes
+from .config import TIPOS_SEM_DADOS
 from .db import Pacote, Pessoa
 from .servicos import ErroRegra, lista_de_equipes
 from .tempo import agora, formatar
@@ -290,6 +291,10 @@ def _tokens_gas(db: Session, p: Pessoa, equipes: set[str], especialistas: set[st
 
 def pacote_da_pessoa(db: Session, p: Pessoa) -> dict:
     """O que a página precisa para desenhar os cards desta pessoa (cada um só vê o que é seu)."""
+    if p.tipo in TIPOS_SEM_DADOS:  # marketing (31/12): só os cards da lista dele, sem dado nenhum
+        return {"perfil": {"tipo": p.tipo, "admin": False, "fin": False, "cad": False, "mkt": True}, "pacote": None,
+                "specs": [], "comp_orfaos": [], "motivos": None, "rtcfg": None, "gas": {"comp": {}, "rt": {}},
+                "dados_de": None}
     chave = _chave_do_pacote(db, p)
     pacote = ler(db, chave) if chave else None
     perfil = {"tipo": p.tipo, "admin": p.tipo in {"admin", "coordenacao", "cadastro"}, "fin": p.tipo == "financeiro",

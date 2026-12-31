@@ -279,6 +279,8 @@ def servidor_com_dados(tmp_path_factory):
              "mod": "Carro Inventado", "ano": "2015"}], "importacao")
         s.add(Pessoa(nome="Cadastro Inventado", email="cadastro.inventado@exemplo.com.br", tipo="cadastro",
                      situacao="ativo"))
+        s.add(Pessoa(nome="Marketing Inventado", email="marketing.inventado@exemplo.com.br", tipo="marketing",
+                     situacao="ativo"))
     with _subir_servidor(tmp_path_factory.mktemp("banco_dados") / "teste.db", preparar) as url:
         yield url
 
@@ -404,6 +406,26 @@ def test_acesso_cadastro_ve_remarketing_estatico_e_dinamico(servidor_com_dados, 
     expect(pg.locator("#cancQ")).to_have_value("TST1A01")
     expect(pg.locator('#cancSit [data-cs="all"]')).to_have_attribute("aria-pressed", "true")
     expect(pg.locator("#cancList article.cx")).to_have_count(1)
+    assert not erros, erros
+    ctx.close()
+
+
+def test_acesso_marketing_ve_so_os_cards_dele(servidor_com_dados, navegador):
+    """31/12 (Rafael): o marketing vê só os cards de CARDS_MARKETING (CRM e Portal Comercial), sem dado de associado."""
+    ctx, pg, erros = _pagina(navegador)
+    pg.goto(servidor_com_dados + "/teste/entrar?email=marketing.inventado@exemplo.com.br&nome=Marketing")
+    expect(pg).to_have_url(servidor_com_dados + "/escritorio")
+    expect(pg.locator('#home [data-go="pc"]')).to_be_visible()
+    vistos = pg.locator("#home [data-go]").evaluate_all("cs => cs.map(c => c.dataset.go)")
+    assert set(vistos) <= {"crm", "pc"}, vistos
+    assert pg.locator('#home [data-painel]').count() == 0
+    expect(pg.locator("#home .pcard").first).to_have_attribute("data-link", "crm")  # o Power CRM, primeiro da lista
+    expect(pg.locator("#home .pcard")).to_have_count(2)
+    expect(pg.locator("#hName")).to_have_text("Marketing Inventado")
+    assert pg.locator(".aviso-dados").count() == 0
+    assert "Associado" not in pg.locator("body").inner_text()
+    pg.click('#home [data-go="pc"]')
+    expect(pg.locator("#pcView")).to_be_visible()
     assert not erros, erros
     ctx.close()
 
