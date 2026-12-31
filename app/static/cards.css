@@ -445,3 +445,34 @@ a.pcard { text-decoration: none; }
 #pcView { margin-top: 16px; }
 #pcFrame { display: block; width: 100%; height: calc(100vh - 120px); min-height: 560px; border: 0; border-radius: 14px; background: #f4f6fb; box-shadow: 0 1px 3px rgba(20, 32, 52, .12); }
 @media (max-width: 760px) { #pcFrame { height: calc(100vh - 96px); border-radius: 10px; } }
+
+/* 31/12: menu principal em lista. Cada card é uma faixa fina, de um lado ao outro, um embaixo do outro,
+   com a explicação do que é ao lado do nome (pedido do Rafael). */
+#app.mhome .cover { padding-bottom: 64px; }
+#home { margin-top: -36px; grid-template-columns: 1fr !important; gap: 10px; }
+.pcard { flex-direction: row; align-items: stretch; min-height: 0; border-radius: 16px; text-decoration: none; box-shadow: 0 14px 30px -24px rgba(5,12,40,.6); }
+.pcard:hover { transform: translateY(-2px); box-shadow: 0 22px 40px -26px rgba(10,25,90,.7); }
+.pcard .pv { flex: none; width: 84px; height: auto; min-height: 76px; display: grid; place-items: center; }
+.pcard .pv::after { left: -60px; top: -60px; width: 160px; height: 160px; }
+.pcard .pbig { position: static; width: 30px; height: 30px; opacity: 1; stroke-width: 1.9; }
+.pcard:hover .pbig { transform: scale(1.08); }
+.pcard .pn { left: 8px; top: 6px; font-size: 9.5px; letter-spacing: .16em; }
+.pcard .pic { display: none; }
+.pcard .pb { flex: 1; min-width: 0; padding: 12px 20px; display: flex; flex-direction: column; justify-content: center; }
+.pcard h3 { font-size: 17.5px; letter-spacing: -.015em; }
+.pcard .pb p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.45; }
+.pcard .pf { flex: none; margin: 0; padding: 0 20px; border-top: 0; border-left: 1px solid var(--line); gap: 14px; }
+.pcard .pfs { flex: none; width: 220px; text-align: right; }
+@media (max-width: 860px) { .pcard .pfs { display: none; } }
+@media (max-width: 620px) {
+  #home { gap: 8px; }
+  .pcard .pv { width: 56px; min-height: 64px; }
+  .pcard .pbig { width: 24px; height: 24px; }
+  .pcard .pn { display: none; }
+  .pcard .pb { padding: 10px 12px; }
+  .pcard h3 { font-size: 15.5px; }
+  .pcard .pb p { font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pcard .pf { padding: 0 10px; border-left: 0; }
+  .pcard .pgo { padding: 8px; font-size: 0; gap: 0; }
+}
+@media (max-width: 520px) { #app.mhome .cover { padding-bottom: 56px; } }

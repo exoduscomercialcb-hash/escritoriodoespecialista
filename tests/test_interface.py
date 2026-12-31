@@ -171,6 +171,12 @@ def test_fluxo_completo_planilha_primeiro_acesso_e_acessos(servidor, navegador):
     expect(pg).to_have_url(servidor + "/escritorio")
     expect(pg.locator(".aviso-dados")).to_contain_text("Fale com a coordenação")
     assert pg.locator('#home a[data-painel="1"]').count() == 0  # especialista não vê o painel
+    # 31/12: o 1º card é o Power CRM, um link que abre o login em outra aba; os cards ficam um embaixo do outro
+    crm = pg.locator("#home .pcard").first
+    expect(crm).to_have_attribute("href", "https://app.powercrm.com.br/login")
+    expect(crm).to_have_attribute("target", "_blank")
+    caixas = [c.bounding_box() for c in pg.locator("#home .pcard").all()]
+    assert len(caixas) >= 2 and all(abs(c["x"] - caixas[0]["x"]) < 1 and c["width"] > c["height"] * 2 for c in caixas)
     assert _sem_rolagem_lateral(pg)
     assert not erros, erros
     ctx.close()
