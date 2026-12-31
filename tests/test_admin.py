@@ -13,7 +13,7 @@ def test_admin_ve_o_painel(admin):
     assert eu["painel"] is True
     op = admin.get("/api/admin/opcoes").json()
     assert [t["id"] for t in op["tipos"]] == ["admin", "coordenacao", "financeiro", "cadastro", "lider",
-                                             "vendedora_interna", "especialista"]
+                                             "vendedora_interna", "especialista", "marketing"]
     assert op["equipes"] == ["Recreio", "Lua", "Elite", "Águias", "Pé no Chão", "Tubarões", "Magnatas", "Elim",
                              "Exodus Benefícios"]
     for caminho in ("/api/admin/pessoas", "/api/admin/acessos"):

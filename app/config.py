@@ -24,7 +24,12 @@ TIPOS = {
     "lider": "Líder",
     "vendedora_interna": "Vendedora interna",
     "especialista": "Especialista",
+    "marketing": "Marketing",
 }
+
+# 31/12: tipos de conta que não veem dado nenhum de associado nem da equipe (pacotes, listas, marcações, prints).
+# O marketing só abre os cards da lista CARDS_MARKETING em app/static/cards.js (CRM e Portal Comercial).
+TIPOS_SEM_DADOS = {"marketing"}
 
 EQUIPES = ("Recreio", "Lua", "Elite", "Águias", "Pé no Chão", "Tubarões", "Magnatas", "Elim", "Exodus Benefícios")
 

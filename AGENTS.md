@@ -57,6 +57,7 @@ Dono: **Rafael Veiga** (coordenador, Exodus Benefícios). Tudo em português do 
 - **29/12:** na Evolução da base, o botão "Abrir WhatsApp" dos **inativos** abre com a mensagem da virada do ano e o primeiro nome do associado (`msgInativo`/`waStatus` em `app/static/cards.js`) até 30/12 às 18h (Brasília, `INAT_FIM`); depois disso mostra "Condição encerrada" e não abre nada (pedido do Rafael). Inadimplente e retirada continuam sem mensagem.
 - **29/12:** quem estava inativo e voltou a ficar ativo já sai da relação (vira "Ativo novamente", sem botão de WhatsApp) na busca seguinte. Para o último dia da mensagem dos inativos, **30/12/2026** tem buscas a mais às 10:00, 13:00 e 17:00 (`HORARIOS_EXTRAS` em `app/atualizacoes.py`); nos outros dias, só 06:00 e 16:00. Pode tirar a data da lista depois.
 - **29/12:** no card "Comprovante de adesões", quadro **Ticket médio por mês** (só a coordenação/administrador, `CP.role === 'coord'`; o financeiro não vê): todos os meses desde `CP_DESDE`, seguindo a equipe e o especialista escolhidos; conta só adesão paga (`cpCalc`: `tem` e `v > 0`, valor lançado `pg` ou o do comprovante): adesões pagas, total pago, ticket médio (valor ÷ adesões), ticket sem a instalação (`v − desc`) e mensalidade média (`cota` do Power CRM). Pedido do Rafael.
+- **31/12 (branch `claude/project-thread-loov04`): acesso do Marketing.** Tipo de conta novo `marketing` ("Marketing", `TIPOS` em `app/config.py`), cadastrado pelo painel como os outros (sem equipe nem líder). Vê só os cards de `CARDS_MARKETING` em `app/static/cards.js` (hoje `crm` e `pc`, o Portal Comercial; o card do CRM é feito em outra branch com `data-view="crm"`): para liberar um card novo ao marketing, acrescente o `data-view` dele nessa lista. Nenhum dado: `/api/dados` vem sem pacote, listas, tokens, motivos e `rtcfg` (`TIPOS_SEM_DADOS`), e `/api/banco/*`, `/api/print/*` e `/api/reativacao/listas` respondem 403 (`exige_pessoa_com_dados`). Pedido do Rafael.
 - **Próximo:** parte 2.4, o botão "Atualizar meus dados". Plano e ordem: `docs/PLANO_ETAPAS_2_E_3.md`.
 
 ## Antes de mexer em qualquer coisa
@@ -102,6 +103,7 @@ como P0/P1 só o que expõe dado ou acesso de verdade; estilo e preferência, no
    banco não podem ter o texto original repetido na tela nem no log (pode conter dados ou pedaços de senha).
 3. **Quem vê o quê** (`app/dados.py`, `app/rotas.py`, `app/rotas_admin.py`, `app/dependencias.py`):
    - especialista e vendedora interna: só o próprio pacote e a própria lista do remarketing;
+   - marketing: nenhum dado de associado nem da equipe (só os cards de `CARDS_MARKETING`, como o Portal Comercial);
    - líder: só as equipes do seu cadastro;
    - administrador, coordenação e cadastro: tudo; financeiro: o pacote geral, sem as listas do remarketing;
    - tudo em `/api/admin` exige o painel; importar o sistema atual e rodar a busca completa, só o administrador;

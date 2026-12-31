@@ -13,12 +13,12 @@ from sqlalchemy.orm import Session
 
 from . import banco_pagina as bp
 from . import portal, prints
-from .config import TIPOS
+from .config import TIPOS, TIPOS_SEM_DADOS
 from .dados import ler as ler_pacote
 from .dados import pacote_da_pessoa
 from .db import Pessoa
-from .dependencias import (banco, config, exige_json, exige_pessoa, ip_do_cliente, pessoa_logada, so_leitura,
-                           vendo_como)
+from .dependencias import (banco, config, exige_json, exige_pessoa, exige_pessoa_com_dados, ip_do_cliente,
+                           pessoa_logada, so_leitura, vendo_como)
 from .fontes.google import GoogleErro
 from .servicos import (MSG_NAO_LIBERADO, achar_pessoa, concluir_login, lista_de_equipes, pessoa_para_json,
                        pode_ver_painel, primeiro_acesso, registrar_acesso)
@@ -106,10 +106,11 @@ def escritorio(db: Session = Depends(banco), p: Pessoa | None = Depends(pessoa_l
     """Os cards (a página atual, lendo /api/dados e /api/banco)."""
     if p is None:
         return RedirectResponse("/", status_code=303)
-    rtcfg = ler_pacote(db, "rtcfg")
+    sem_dados = p.tipo in TIPOS_SEM_DADOS  # marketing (31/12): a página vai sem a configuração e os motivos
+    rtcfg = None if sem_dados else ler_pacote(db, "rtcfg")
     html = (PAGINA_CARDS.read_text(encoding="utf-8")
             .replace("__RTCFG__", _rtcfg_da_pagina(rtcfg))
-            .replace("__MOTIVOS__", _bloco_json(ler_pacote(db, "motivos"))))
+            .replace("__MOTIVOS__", _bloco_json(None if sem_dados else ler_pacote(db, "motivos"))))
     return HTMLResponse(html, headers={"Content-Security-Policy": CSP_CARDS})
 
 
@@ -250,7 +251,7 @@ def _quem(p: Pessoa) -> dict:
 # ---------------------------------------------------------------- banco de marcações da página dos cards
 
 @rotas.get("/api/banco/{colecao}")
-def banco_listar(colecao: str, db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa)):
+def banco_listar(colecao: str, db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa_com_dados)):
     docs = bp.listar(db, colecao)
     if colecao == "reativ":  # prints de reativação: cada um só recebe os que pode ver (app/prints.py)
         docs = prints.filtrar_reativ(db, p, docs)
@@ -259,12 +260,12 @@ def banco_listar(colecao: str, db: Session = Depends(banco), p: Pessoa = Depends
 
 @rotas.post("/api/banco/{colecao}", dependencies=[Depends(exige_json), Depends(so_leitura)])
 async def banco_adicionar(colecao: str, request: Request, db: Session = Depends(banco),
-                          p: Pessoa = Depends(exige_pessoa)):
+                          p: Pessoa = Depends(exige_pessoa_com_dados)):
     return {"id": bp.adicionar(db, colecao, await request.json(), p)}
 
 
 @rotas.get("/api/banco/{colecao}/{doc_id}")
-def banco_ler(colecao: str, doc_id: str, db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa)):
+def banco_ler(colecao: str, doc_id: str, db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa_com_dados)):
     dados = bp.ler(db, colecao, doc_id)
     if colecao == "reativ" and dados is not None and doc_id != str(p.id):  # o documento da própria pessoa vem inteiro
         dados = prints.filtrar_documento(prints.nomes_visiveis(db, p), dados)
@@ -272,7 +273,7 @@ def banco_ler(colecao: str, doc_id: str, db: Session = Depends(banco), p: Pessoa
 
 
 @rotas.get("/api/reativacao/listas")
-def listas_de_reativacao(db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa)):
+def listas_de_reativacao(db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa_com_dados)):
     """06/12: as listas de reativação (associados recuperados de cada mês), para a conferência dos prints no card.
     Tem dados pessoais: só a gestão (administrador, coordenação e financeiro)."""
     if p.tipo not in bp.GESTAO:
@@ -283,7 +284,7 @@ def listas_de_reativacao(db: Session = Depends(banco), p: Pessoa = Depends(exige
 
 @rotas.get("/api/print/{drive_id}")
 def print_de_reativacao(drive_id: str, request: Request, db: Session = Depends(banco),
-                        p: Pessoa = Depends(exige_pessoa)):
+                        p: Pessoa = Depends(exige_pessoa_com_dados)):
     """A imagem de um print de reativação, baixada do Drive pela conta de serviço. Quem não pode ver recebe 404,
     igual a um id que não existe; só vale id de print da pasta dos prints que está num registro da reativ."""
     tipo = prints.imagem_que_pode_ver(db, p, drive_id)
@@ -301,21 +302,21 @@ def print_de_reativacao(drive_id: str, request: Request, db: Session = Depends(b
 
 @rotas.put("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json), Depends(so_leitura)])
 async def banco_definir(colecao: str, doc_id: str, request: Request, db: Session = Depends(banco),
-                        p: Pessoa = Depends(exige_pessoa)):
+                        p: Pessoa = Depends(exige_pessoa_com_dados)):
     bp.definir(db, colecao, doc_id, await request.json(), p)
     return {"ok": True}
 
 
 @rotas.patch("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json), Depends(so_leitura)])
 async def banco_atualizar(colecao: str, doc_id: str, request: Request, db: Session = Depends(banco),
-                          p: Pessoa = Depends(exige_pessoa)):
+                          p: Pessoa = Depends(exige_pessoa_com_dados)):
     if not bp.atualizar(db, colecao, doc_id, await request.json(), p):
         raise HTTPException(404, "Documento não existe.")
     return {"ok": True}
 
 
 @rotas.delete("/api/banco/{colecao}/{doc_id}", dependencies=[Depends(exige_json), Depends(so_leitura)])
-def banco_apagar(colecao: str, doc_id: str, db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa)):
+def banco_apagar(colecao: str, doc_id: str, db: Session = Depends(banco), p: Pessoa = Depends(exige_pessoa_com_dados)):
     bp.apagar(db, colecao, doc_id, p)
     return {"ok": True}
 

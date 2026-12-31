@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .config import Config
+from .config import TIPOS_SEM_DADOS, Config
 from .db import Pessoa
 from .hosts import nome_do_host
 from .servicos import pode_ver_painel
@@ -56,6 +56,13 @@ def pessoa_logada(request: Request, db: Session = Depends(banco),
 def exige_pessoa(p: Pessoa | None = Depends(pessoa_logada)) -> Pessoa:
     if p is None:
         raise HTTPException(401, "Entre com o Google para continuar.")
+    return p
+
+
+def exige_pessoa_com_dados(p: Pessoa = Depends(exige_pessoa)) -> Pessoa:
+    """Rotas com dados de associados ou da equipe (marcações, prints, listas): o marketing (31/12) não entra."""
+    if p.tipo in TIPOS_SEM_DADOS:
+        raise HTTPException(403, "Este acesso não vê os dados dos associados.")
     return p
 
 

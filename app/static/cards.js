@@ -1655,6 +1655,18 @@ function startFin(ring) {
   setupEvo(ring);
   goHome();
 }
+// 31/12: acesso do Marketing. Vê só os cards desta lista (o data-view dos botões .view-tab), sem dado de associado
+// (o servidor não manda pacote nem lista, e recusa /api/banco). Para liberar um card novo ao marketing, ponha o data-view aqui.
+const CARDS_MARKETING = ['crm', 'pc'];
+function startMkt(d) {
+  S.specs = []; S.admin = false; S.rows = [];
+  $('hName').textContent = d.perfil.nome || 'Marketing';
+  $('hWho').textContent = 'Marketing';
+  $('login').hidden = true; $('app').hidden = false; $('listView').hidden = true;
+  $('views').hidden = false;
+  document.querySelectorAll('.view-tab').forEach(b => { b.hidden = !CARDS_MARKETING.includes(b.dataset.view); });
+  goHome();
+}
 let RING = null;
 function startApp(specs, admin, ring) {
   if (ring && ring.fin) { startFin(ring); return; }
@@ -1869,6 +1881,7 @@ function verComoFaixa(vc) {
   COMP_ORFAOS = Array.isArray(d.comp_orfaos) ? d.comp_orfaos : [];
   // SISTEMA NOVO: __gas = tokens dos links do Apps Script (só os da pessoa); __nome = nome do cadastro (o líder começa nele no envio de prints)
   const ring = { __novo: true, __pacote: d.pacote, __gas: d.gas || { comp: {}, rt: {} }, __nome: d.perfil.nome || '', admin: !!d.perfil.admin, fin: !!d.perfil.fin, cad: !!d.perfil.cad, ids: [], keys: [] };
+  if (d.perfil.mkt) { startMkt(d); if (d.vendo_como) verComoFaixa(d.vendo_como); return; }
   let specs = d.specs.map(s => ({ nome: s.nome, equipes: s.equipes || [], rows: s.rows || [] }));
   // sem lista do remarketing ainda: a tela de quem não é da coordenação precisa de pelo menos o próprio nome
   if (!specs.length && !d.perfil.admin) specs = [{ nome: d.perfil.nome || '', equipes: d.perfil.equipes || [], rows: [] }];
