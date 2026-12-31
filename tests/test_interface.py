@@ -409,8 +409,9 @@ def test_acesso_marketing_ve_so_os_cards_dele(servidor_com_dados, navegador):
     pg.goto(servidor_com_dados + "/teste/entrar?email=marketing.inventado@exemplo.com.br&nome=Marketing")
     expect(pg).to_have_url(servidor_com_dados + "/escritorio")
     expect(pg.locator('#home [data-go="pc"]')).to_be_visible()
-    vistos = pg.locator("#home .pcard").evaluate_all("cs => cs.map(c => c.dataset.go || 'painel')")
+    vistos = pg.locator("#home [data-go]").evaluate_all("cs => cs.map(c => c.dataset.go)")
     assert set(vistos) <= {"crm", "pc"}, vistos
+    assert pg.locator('#home [data-painel]').count() == 0
     expect(pg.locator("#hName")).to_have_text("Marketing Inventado")
     assert pg.locator(".aviso-dados").count() == 0
     assert "Associado" not in pg.locator("body").inner_text()
