@@ -427,7 +427,7 @@ renderHome = function () {
 function goHome() {
   ['listView', 'evoView', 'vaView', 'dsView', 'cpView', 'rtView', 'pcView'].forEach(id => { $(id).hidden = true; });
   $('app').classList.add('mhome'); $('home').hidden = false; $('btnHome').hidden = true;
-  $('coverEyebrow').textContent = 'Menu principal'; $('coverTitle').textContent = 'Escritório do Especialista';
+  $('coverEyebrow').textContent = 'Menu principal'; $('coverTitle').textContent = 'Escritório Exodus';
   renderHome(); window.scrollTo(0, 0);
 }
 $('home').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) showView(b.dataset.go); });
@@ -435,7 +435,7 @@ $('btnHome').addEventListener('click', goHome);
 new MutationObserver(() => { if (!$('home').hidden) renderHome(); }).observe($('views'), { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 function showView(v) {
   $('app').classList.remove('mhome'); $('home').hidden = true; $('btnHome').hidden = false;
-  { const c = HOME_CARDS[v]; $('coverEyebrow').textContent = 'Escritório do Especialista'; $('coverTitle').textContent = c ? c.t : 'Escritório do Especialista'; }
+  { const c = HOME_CARDS[v]; $('coverEyebrow').textContent = 'Escritório Exodus'; $('coverTitle').textContent = c ? c.t : 'Escritório Exodus'; }
   window.scrollTo(0, 0);
   document.querySelectorAll('.view-tab').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
   $('listView').hidden = v !== 'list'; $('evoView').hidden = v !== 'evo'; $('vaView').hidden = v !== 'va'; $('dsView').hidden = v !== 'ds'; $('cpView').hidden = v !== 'cp'; $('rtView').hidden = v !== 'rt'; $('pcView').hidden = v !== 'pc';
@@ -1626,7 +1626,7 @@ async function emitirPDF(rep) {
   for (let i = 1; i <= np; i++) {
     doc.setPage(i); doc.setDrawColor(...LINE); doc.line(M, H - 11, W - M, H - 11);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUT);
-    doc.text(pdfTx('Exodus Benefícios · Escritório do Especialista · emitido em ' + agora + ($('hName').textContent ? ' por ' + $('hName').textContent : '')), M, H - 6.5);
+    doc.text(pdfTx('Exodus Benefícios · Escritório Exodus · emitido em ' + agora + ($('hName').textContent ? ' por ' + $('hName').textContent : '')), M, H - 6.5);
     doc.text('Página ' + i + ' de ' + np, W - M, H - 6.5, { align: 'right' });
   }
   const sem = x => String(x).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w .-]+/g, ' ').replace(/\s+/g, ' ').trim();

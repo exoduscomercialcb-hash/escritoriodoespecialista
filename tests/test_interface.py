@@ -113,7 +113,7 @@ def test_tela_de_login(servidor, navegador):
         pg.fill("#paWhats", "(21) 98765-4321")
         expect(botao).to_be_enabled()
         assert pg.locator("#go").count() == 0
-        expect(pg.locator(".login-head h1")).to_have_text("Escritório do Especialista")
+        expect(pg.locator(".login-head h1")).to_have_text("Escritório Exodus")
         expect(pg.locator(".brand")).to_have_text("EXODUS BENEFÍCIOS")
         assert pg.locator("#app").is_hidden()
         assert _sem_rolagem_lateral(pg), largura

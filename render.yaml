@@ -1,4 +1,4 @@
-# Serviço do Escritório do Especialista no Render (Blueprint).
+# Serviço do Escritório Exodus no Render (Blueprint).
 # Os valores secretos são preenchidos no painel do Render (sync: false) e nunca ficam aqui.
 services:
   - type: web

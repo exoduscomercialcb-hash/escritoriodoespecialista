@@ -1,4 +1,4 @@
-# Escritório do Especialista
+# Escritório Exodus
 
 Sistema interno da Exodus Benefícios para especialistas, líderes e coordenação: lista do remarketing, evolução da base e cancelados recentes, adesões validadas e bônus, descontos, comprovantes de adesão e reativações.
 

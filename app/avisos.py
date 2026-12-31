@@ -46,7 +46,7 @@ def short_model(m, moto):
     if re.match(r"^(new|novo|nova|grand)$", t[0], re.I) and len(t) > 1: out.append(t[i]); i += 1
     if moto and len(t) > i and re.match(r"^\d{2,4}$", t[i]): out.append(t[i])
     return " ".join(out)
-def mensagem(r):            # mesma mensagem da promoção do Escritório do Especialista
+def mensagem(r):            # mesma mensagem da promoção do Escritório Exodus
     mod = short_model(r.get("mod"), r.get("moto")); ano = str(r.get("ano") or "").split("/")[-1].strip()
     veic = " ".join(x for x in [mod or "seu veículo", ano] if x) + (" – " + r["pl"] if r.get("pl") else "")
     pn = first_name(r.get("n"))
@@ -75,7 +75,7 @@ def montar(team, lider, rows, teste=False, lider_sga="", esp=False):
     if nc_ == 0: assunto = "%d %s na campanha de resgate" % (n, pl_(n, "novo cancelado", "novos cancelados"))
     elif np_ == 0: assunto = "%d %s para negociar com o coordenador" % (n, pl_(n, "novo cancelado", "novos cancelados"))
     else: assunto = "%d %s para resgate" % (n, pl_(n, "novo cancelado", "novos cancelados"))
-    tit = ("[TESTE] " if teste else "") + "Escritório do Especialista · " + assunto + " · Equipe " + eq
+    tit = ("[TESTE] " if teste else "") + "Escritório Exodus · " + assunto + " · Equipe " + eq
     lin = []
     def base_txt(c):
         if "ov" not in c: return ""
@@ -128,7 +128,7 @@ def montar(team, lider, rows, teste=False, lider_sga="", esp=False):
     intro = pl_(n, "Entrou um novo cancelamento", "Entraram novos cancelamentos") + (" da sua carteira com perfil para resgate. " if esp else " da sua equipe com perfil para resgate. ") + " ".join(partes)
     corpo = f'''<div style="background:#f2f5f9;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#142034">
 <div style="max-width:760px;margin:0 auto;background:#fff;border:1px solid #d6deea;border-radius:14px;overflow:hidden">
-<div style="background:#0f2d5c;color:#fff;padding:20px 24px"><div style="font-size:11px;letter-spacing:.14em;font-weight:800;opacity:.85">EXODUS BENEFÍCIOS · ESCRITÓRIO DO ESPECIALISTA</div>
+<div style="background:#0f2d5c;color:#fff;padding:20px 24px"><div style="font-size:11px;letter-spacing:.14em;font-weight:800;opacity:.85">EXODUS BENEFÍCIOS · ESCRITÓRIO EXODUS</div>
 <div style="font-size:22px;font-weight:800;margin-top:6px">{e(assunto[0].upper() + assunto[1:])}</div>
 <div style="opacity:.85;margin-top:4px">Equipe {e(eq)}</div></div>
 <div style="padding:20px 24px">
@@ -137,11 +137,11 @@ def montar(team, lider, rows, teste=False, lider_sga="", esp=False):
 <p style="margin:0 0 14px">{intro}</p>
 <p style="margin:0 0 14px"><b>Chame o quanto antes, ainda dá tempo de resgatá-lo!</b></p>
 {"".join(lin)}
-<p style="margin:18px 0 0"><a href="{LINK}" style="display:inline-block;background:#1d4f96;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:9px">Abrir o Escritório do Especialista</a></p>
-<div style="margin:16px 0 0;background:#e3f4ea;color:#12784a;border-radius:10px;padding:12px 14px;font-size:14px"><b>Onde consultar:</b> esses cancelados estão no <b>Escritório do Especialista</b>, na aba <b>Evolução da base → Cancelados recentes</b>. O especialista também pode consultar lá, com o veículo, o motivo, a margem e a mensagem da promoção pronta.</div>
-<p style="margin:12px 0 0;color:#5d6b80;font-size:12px">O ícone de balão de conversa (&#128172;) abre a conversa do associado com a mesma mensagem da campanha de resgate do Escritório do Especialista. Nos casos "negociar com o coordenador", ele abre a conversa sem a mensagem da promoção. Margem e boletos: BI Brasil Atuarial. Aviso automático enviado quando o sistema atualiza.</p>
+<p style="margin:18px 0 0"><a href="{LINK}" style="display:inline-block;background:#1d4f96;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:9px">Abrir o Escritório Exodus</a></p>
+<div style="margin:16px 0 0;background:#e3f4ea;color:#12784a;border-radius:10px;padding:12px 14px;font-size:14px"><b>Onde consultar:</b> esses cancelados estão no <b>Escritório Exodus</b>, na aba <b>Evolução da base → Cancelados recentes</b>. O especialista também pode consultar lá, com o veículo, o motivo, a margem e a mensagem da promoção pronta.</div>
+<p style="margin:12px 0 0;color:#5d6b80;font-size:12px">O ícone de balão de conversa (&#128172;) abre a conversa do associado com a mesma mensagem da campanha de resgate do Escritório Exodus. Nos casos "negociar com o coordenador", ele abre a conversa sem a mensagem da promoção. Margem e boletos: BI Brasil Atuarial. Aviso automático enviado quando o sistema atualiza.</p>
 </div></div></div>'''
-    txt = "\n".join([tit, "", f"Olá, {lider.split()[0]}!", "Novos cancelados com perfil para resgate. Toque no ícone de balão de conversa 💬 de cada um: o WhatsApp abre direto na conversa do associado, com a mensagem da promoção já escrita. Os marcados [NEGOCIAR COM O COORDENADOR] pagaram menos de 3 boletos: peça a autorização do coordenador antes de oferecer. Chame o quanto antes, ainda dá tempo de resgatá-lo!"] + [f"- {'[NEGOCIAR COM O COORDENADOR] ' if c.get('coord') else ''}{c['n']} · {c.get('pl') or '—'} · {dono_txt(c)} · cancelou em {br(c['dc'])} · {c.get('mot')} · margem {pct(c['mp'])}, {c['b']} boletos" + base_plain(c) + (f" · WhatsApp: https://wa.me/{c['wa']}" if c.get('coord') and c.get('wa') else f" · WhatsApp com a promoção: {wa_link(c)}" if c.get('wa') else "") for c in rows] + ["", "Esses cancelados estão no Escritório do Especialista, aba Evolução da base → Cancelados recentes; o especialista também pode consultar lá.", "Escritório do Especialista: " + LINK])
+    txt = "\n".join([tit, "", f"Olá, {lider.split()[0]}!", "Novos cancelados com perfil para resgate. Toque no ícone de balão de conversa 💬 de cada um: o WhatsApp abre direto na conversa do associado, com a mensagem da promoção já escrita. Os marcados [NEGOCIAR COM O COORDENADOR] pagaram menos de 3 boletos: peça a autorização do coordenador antes de oferecer. Chame o quanto antes, ainda dá tempo de resgatá-lo!"] + [f"- {'[NEGOCIAR COM O COORDENADOR] ' if c.get('coord') else ''}{c['n']} · {c.get('pl') or '—'} · {dono_txt(c)} · cancelou em {br(c['dc'])} · {c.get('mot')} · margem {pct(c['mp'])}, {c['b']} boletos" + base_plain(c) + (f" · WhatsApp: https://wa.me/{c['wa']}" if c.get('coord') and c.get('wa') else f" · WhatsApp com a promoção: {wa_link(c)}" if c.get('wa') else "") for c in rows] + ["", "Esses cancelados estão no Escritório Exodus, aba Evolução da base → Cancelados recentes; o especialista também pode consultar lá.", "Escritório Exodus: " + LINK])
     return tit, corpo, txt
 
 

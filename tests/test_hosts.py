@@ -40,7 +40,7 @@ def test_escritorio_no_dominio_e_no_onrender(novo_cliente):
     for host in (HOST, HOST_RENDER):
         r = novo_cliente(host).get("/")
         assert r.status_code == 200
-        assert "Escritório do Especialista" in r.text and "/static/escritorio.js" in r.text
+        assert "Escritório Exodus" in r.text and "/static/escritorio.js" in r.text
 
 
 def test_endereco_desconhecido_mostra_pagina_neutra(novo_cliente):

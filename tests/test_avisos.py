@@ -106,8 +106,8 @@ def test_quem_recebe_o_que():
         assert "ASSOCIADO INVENTADO " + n not in lider["html"]
     assert "Sua carteira (líder)" in lider["html"] and "Liderado: <b>ESPECIALISTA SEM EMAIL INVENTADO</b>" in lider["html"]
     assert "NEGOCIAR COM O COORDENADOR" in lider["html"] and "ENTRA NA PROMOÇÃO" in lider["html"]
-    assert lider["assunto"] == "Escritório do Especialista · 3 novos cancelados para resgate · Equipe Lua"
-    assert esp["assunto"] == "Escritório do Especialista · 1 novo cancelado na campanha de resgate · Equipe Lua"
+    assert lider["assunto"] == "Escritório Exodus · 3 novos cancelados para resgate · Equipe Lua"
+    assert esp["assunto"] == "Escritório Exodus · 1 novo cancelado na campanha de resgate · Equipe Lua"
     assert "Olá, Lider!" in lider["html"] and "Olá, Especialista!" in esp["html"]
     assert "da sua carteira com perfil para resgate" in esp["html"] and "Sua carteira</b>" in esp["html"]
 
@@ -122,10 +122,10 @@ def test_mensagem_do_whatsapp_e_link_novo():
     emails = montar_emails(novos_inventados(), NOTIF)
     esp = emails[1]
     assert LINK == "https://escritorio.exodusbeneficios.com.br/escritorio"
-    assert LINK in esp["html"] and esp["texto"].endswith("Escritório do Especialista: " + LINK)
+    assert LINK in esp["html"] and esp["texto"].endswith("Escritório Exodus: " + LINK)
     assert "claude.ai" not in esp["html"] + esp["texto"]
     c1 = novos_inventados()["LUA"]["rows"][0]
-    msg = avisos.mensagem(c1)  # a mesma mensagem da promoção do Escritório do Especialista
+    msg = avisos.mensagem(c1)  # a mesma mensagem da promoção do Escritório Exodus
     assert msg.startswith("Olá, Associado! Tudo bem?\n\nVocê já foi associado da Exodus Benefícios com o:\nUNO 2020 – TST1A00")
     assert "*20% OFF* nos demais (com adesivo)" in msg and msg.endswith("*É só digitar SIM aqui!*")
     assert html.escape(avisos.wa_link(c1)) in esp["html"] and avisos.wa_link(c1) in esp["texto"]
@@ -153,7 +153,7 @@ def test_modo_teste_manda_tudo_so_para_o_remetente(db):
     assert r["ok"] and r["enviados"] == 2 and r["modo"] == "teste"
     assert smtp.chamadas == [("starttls", True), ("login", REMETENTE, "abcdefghijklmnop"), ("quit",)]
     assert [m["To"] for m in smtp.enviadas] == [REMETENTE, REMETENTE]
-    assert all(m["Subject"].startswith("[TESTE] Escritório do Especialista · ") for m in smtp.enviadas)
+    assert all(m["Subject"].startswith("[TESTE] Escritório Exodus · ") for m in smtp.enviadas)
     lider = smtp.enviadas[0]
     assert "iria para lider.lua@exemplo.com.br (equipe Lua)" in corpo(lider, "html")
     texto = corpo(lider, "plain").splitlines()

@@ -1,4 +1,4 @@
-"""Servidor do Escritório do Especialista.
+"""Servidor do Escritório Exodus.
 
 No Render:  uvicorn --factory app.main:criar_app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
 No computador:  MODO_TESTE=1 uvicorn --factory app.main:criar_app --reload
@@ -99,7 +99,7 @@ def criar_app(cfg: Config | None = None) -> FastAPI:
         parar.set()
         engine.dispose()
 
-    app = FastAPI(title="Escritório do Especialista", docs_url=None, redoc_url=None, openapi_url=None,
+    app = FastAPI(title="Escritório Exodus", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=ciclo)
     app.state.cfg = cfg
     app.state.engine = engine
