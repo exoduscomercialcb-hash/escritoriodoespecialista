@@ -145,7 +145,7 @@ def portal_comercial(request: Request, nome: str = portal.INDICE, db: Session = 
 @rotas.get("/auth/login", include_in_schema=False)
 async def auth_login(request: Request):
     if not config(request).google_configurado:
-        return HTMLResponse("<!doctype html><meta charset=utf-8><title>Escritório do Especialista</title>"
+        return HTMLResponse("<!doctype html><meta charset=utf-8><title>Escritório Exodus</title>"
                             "<p>O login com Google ainda não foi configurado no servidor.</p>", status_code=503)
     request.session.pop("google", None)
     destino = str(request.url_for("auth_callback"))

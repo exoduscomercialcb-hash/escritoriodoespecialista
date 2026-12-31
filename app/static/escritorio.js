@@ -1,4 +1,4 @@
-/* Escritório do Especialista: tela de login, cadastro pelo link, menu principal e painel do administrador.
+/* Escritório Exodus: tela de login, cadastro pelo link, menu principal e painel do administrador.
    Tudo que vem do servidor entra na tela como texto (função h), nunca como HTML. */
 (() => {
   'use strict';
