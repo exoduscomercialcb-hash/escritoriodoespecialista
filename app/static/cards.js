@@ -375,13 +375,14 @@ function evoSeries() {
 
 /* ---------- Menu principal: um card por aba (as abas continuam existindo, escondidas, e decidem quem vê o quê) ---------- */
 const HOME_CARDS = {
-  list: { t: 'Lista do remarketing', d: 'Ex-associados para chamar no WhatsApp com a mensagem da promoção de retorno já pronta.', g: 'linear-gradient(135deg,#0b1338 0%,#1b2d86 55%,#2f6fd6 100%)', ic: '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5Z"/><path d="M8.5 10h7M8.5 13.5h4.5"/>' },
-  evo: { t: 'Evolução da base', d: 'Base ativa, adesões e cancelamentos mês a mês, e os cancelados recentes da campanha de resgate.', g: 'linear-gradient(135deg,#0c2f5c 0%,#1f62c4 55%,#46a1ff 100%)', ic: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>' },
-  va: { t: 'Adesões validadas', d: 'Adesões com o 1º boleto pago e reativações validadas, com o bônus de cada mês.', g: 'linear-gradient(135deg,#08311f 0%,#0d6a3f 55%,#2fa36b 100%)', ic: '<path d="M20 6L9 17l-5-5"/>' },
-  ds: { t: 'Descontos', d: 'Ativações com desconto na mensalidade, comparando o 1º boleto do SGA com a cotação do Power CRM.', g: 'linear-gradient(135deg,#1a2141 0%,#36406a 55%,#5d6a9c 100%)', ic: '<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>' },
-  cp: { t: 'Comprovante de adesões', d: 'Anexe o comprovante de cada adesão e acompanhe a conferência do valor e a baixa do financeiro.', g: 'linear-gradient(135deg,#0a2a4a 0%,#145c8f 55%,#22a3c9 100%)', ic: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2Z"/><path d="M9.5 8h5M9.5 12h5"/>' },
-  rt: { t: 'Reativação', d: 'Prints das conversas com associados em atraso para a lista de reativação do mês.', g: 'linear-gradient(135deg,#2a1450 0%,#4b2a96 55%,#7a5be0 100%)', ic: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>' },
-  pc: { t: 'Portal Comercial', d: 'Coberturas, regras de aceitação, objeções, benefícios, materiais e o curso Evolution, no mesmo lugar.', g: 'linear-gradient(135deg,#10284f 0%,#1f4bb0 55%,#4f8df0 100%)', ic: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z"/>' }
+  crm: { t: 'Power CRM', href: 'https://app.powercrm.com.br/login', d: 'Abre o login do Power CRM em outra aba: é onde você faz as cotações, cuida dos seus leads e concretiza as vendas.', g: 'linear-gradient(135deg,#3a1a06 0%,#a8460c 55%,#f08a24 100%)', ic: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 14h3M8 17h6"/><circle cx="16.5" cy="15" r="1.6"/>' },
+  list: { t: 'Lista do remarketing', d: 'Ex-associados para chamar de volta. Clique no WhatsApp de cada um: a mensagem da promoção de retorno já vai pronta, e você marca quem já recebeu.', g: 'linear-gradient(135deg,#0b1338 0%,#1b2d86 55%,#2f6fd6 100%)', ic: '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5Z"/><path d="M8.5 10h7M8.5 13.5h4.5"/>' },
+  evo: { t: 'Evolução da base', d: 'Acompanhe a base ativa, as adesões e os cancelamentos mês a mês, e chame os cancelados recentes, inativos e inadimplentes para não perder o associado.', g: 'linear-gradient(135deg,#0c2f5c 0%,#1f62c4 55%,#46a1ff 100%)', ic: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>' },
+  va: { t: 'Adesões validadas', d: 'Confira quais adesões já tiveram o 1º boleto pago e quais reativações foram validadas, e veja o bônus de cada mês.', g: 'linear-gradient(135deg,#08311f 0%,#0d6a3f 55%,#2fa36b 100%)', ic: '<path d="M20 6L9 17l-5-5"/>' },
+  ds: { t: 'Descontos', d: 'Veja as ativações que saíram com desconto na mensalidade: o 1º boleto do SGA comparado com a cotação do Power CRM.', g: 'linear-gradient(135deg,#1a2141 0%,#36406a 55%,#5d6a9c 100%)', ic: '<path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>' },
+  cp: { t: 'Comprovante de adesões', d: 'Anexe aqui o comprovante de pagamento de cada adesão e acompanhe a conferência do valor e a baixa do financeiro.', g: 'linear-gradient(135deg,#0a2a4a 0%,#145c8f 55%,#22a3c9 100%)', ic: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2Z"/><path d="M9.5 8h5M9.5 12h5"/>' },
+  rt: { t: 'Prints de reativação', d: 'Envie o print da conversa com o associado em atraso (a mensagem pedida pelo financeiro) para entrar na lista de reativação do mês.', g: 'linear-gradient(135deg,#2a1450 0%,#4b2a96 55%,#7a5be0 100%)', ic: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>' },
+  pc: { t: 'Portal Comercial', d: 'Consulte coberturas, regras de aceitação, respostas para objeções, benefícios, materiais de venda e o curso Evolution, tudo no mesmo lugar.', g: 'linear-gradient(135deg,#10284f 0%,#1f4bb0 55%,#4f8df0 100%)', ic: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z"/>' }
 };
 const HOME_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 function homeStatus(v) {
@@ -390,6 +391,7 @@ function homeStatus(v) {
     if (v === 'evo') return E.data && E.data.canc ? nf(E.data.canc.filter(r => !r.st).length) + ' cancelados recentes' : 'Base ativa e cancelados';
     if (v === 'rt') return 'Envio de prints e conferência';
     if (v === 'pc') return 'Materiais do comercial';
+    if (v === 'crm') return 'Abre em outra aba';
   } catch (e) {}
   return E.data && E.data.atualizado ? 'Atualizado em ' + new Date(E.data.atualizado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Abrir';
 }
@@ -410,7 +412,8 @@ const dynSit = c => c.rs ? 'ativo novamente' : { inad: 'inadimplente', inat: 'in
 function renderHome() {
   const tabs = [...document.querySelectorAll('.view-tab')].filter(b => !b.hidden && HOME_CARDS[b.dataset.view]);
   $('home').innerHTML = tabs.map((b, i) => { const c = HOME_CARDS[b.dataset.view];
-    return `<button type="button" class="pcard" data-go="${b.dataset.view}" style="--g:${c.g}"><span class="pv"><span class="pn">${String(i + 1).padStart(2, '0')}</span><svg class="pbig" viewBox="0 0 24 24" aria-hidden="true">${c.ic}</svg></span><span class="pb"><span class="pic" aria-hidden="true"><svg viewBox="0 0 24 24">${c.ic}</svg></span><h3>${c.t}</h3><p>${c.d}</p></span><span class="pf"><span class="pfs">${esc(homeStatus(b.dataset.view))}</span><span class="pgo">Abrir${HOME_ARROW}</span></span></button>`; }).join('');
+    const tag = c.href ? `a class="pcard" href="${c.href}" target="_blank" rel="noopener noreferrer" data-link="${b.dataset.view}"` : `button type="button" class="pcard" data-go="${b.dataset.view}"`;
+    return `<${tag} style="--g:${c.g}"><span class="pv"><span class="pn">${String(i + 1).padStart(2, '0')}</span><svg class="pbig" viewBox="0 0 24 24" aria-hidden="true">${c.ic}</svg></span><span class="pb"><span class="pic" aria-hidden="true"><svg viewBox="0 0 24 24">${c.ic}</svg></span><h3>${c.t}</h3><p>${c.d}</p></span><span class="pf"><span class="pfs">${esc(homeStatus(b.dataset.view))}</span><span class="pgo">Abrir${HOME_ARROW}</span></span></${c.href ? 'a' : 'button'}>`; }).join('');
 }
 let PAINEL = false;
 const _renderHomeOriginal = renderHome;
@@ -419,7 +422,7 @@ renderHome = function () {
   if (!PAINEL) return;
   const n = $('home').querySelectorAll('.pcard').length + 1;
   const ic = '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3Z"/><path d="M9 12l2 2 4-4"/>';
-  $('home').insertAdjacentHTML('beforeend', `<a class="pcard" href="/#painel" data-painel="1" style="--g:linear-gradient(135deg,#1a1240 0%,#33228a 55%,#5b4bd6 100%)"><span class="pv"><span class="pn">${String(n).padStart(2, '0')}</span><svg class="pbig" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><span class="pb"><span class="pic" aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></span><h3>Painel do administrador</h3><p>Cadastros, acessos e atualizações das fontes (SGA, Power CRM e BI).</p></span><span class="pf"><span class="pfs">Cadastros e acessos</span><span class="pgo">Abrir${HOME_ARROW}</span></span></a>`);
+  $('home').insertAdjacentHTML('beforeend', `<a class="pcard" href="/#painel" data-painel="1" style="--g:linear-gradient(135deg,#1a1240 0%,#33228a 55%,#5b4bd6 100%)"><span class="pv"><span class="pn">${String(n).padStart(2, '0')}</span><svg class="pbig" viewBox="0 0 24 24" aria-hidden="true">${ic}</svg></span><span class="pb"><span class="pic" aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></span><h3>Painel do administrador</h3><p>Cadastre e libere as contas da equipe, veja quem acessou e rode as atualizações das fontes (SGA, Power CRM e BI).</p></span><span class="pf"><span class="pfs">Cadastros e acessos</span><span class="pgo">Abrir${HOME_ARROW}</span></span></a>`);
 };
 function goHome() {
   ['listView', 'evoView', 'vaView', 'dsView', 'cpView', 'rtView', 'pcView'].forEach(id => { $(id).hidden = true; });

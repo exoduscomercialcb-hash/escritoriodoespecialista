@@ -171,6 +171,13 @@ def test_fluxo_completo_planilha_primeiro_acesso_e_acessos(servidor, navegador):
     expect(pg).to_have_url(servidor + "/escritorio")
     expect(pg.locator(".aviso-dados")).to_contain_text("Fale com a coordenação")
     assert pg.locator('#home a[data-painel="1"]').count() == 0  # especialista não vê o painel
+    # 31/12: o 1º card é o Power CRM, um link que abre o login em outra aba; os cards ficam um embaixo do outro
+    crm = pg.locator("#home .pcard").first
+    expect(crm).to_have_attribute("href", "https://app.powercrm.com.br/login")
+    expect(crm).to_have_attribute("target", "_blank")
+    expect(pg.locator("#home .pcard").nth(1)).to_have_attribute("data-go", "pc")  # Portal Comercial em 2º
+    caixas = [c.bounding_box() for c in pg.locator("#home .pcard").all()]
+    assert len(caixas) >= 2 and all(abs(c["x"] - caixas[0]["x"]) < 1 and c["width"] > c["height"] * 2 for c in caixas)
     assert _sem_rolagem_lateral(pg)
     assert not erros, erros
     ctx.close()
@@ -412,6 +419,8 @@ def test_acesso_marketing_ve_so_os_cards_dele(servidor_com_dados, navegador):
     vistos = pg.locator("#home [data-go]").evaluate_all("cs => cs.map(c => c.dataset.go)")
     assert set(vistos) <= {"crm", "pc"}, vistos
     assert pg.locator('#home [data-painel]').count() == 0
+    expect(pg.locator("#home .pcard").first).to_have_attribute("data-link", "crm")  # o Power CRM, primeiro da lista
+    expect(pg.locator("#home .pcard")).to_have_count(2)
     expect(pg.locator("#hName")).to_have_text("Marketing Inventado")
     assert pg.locator(".aviso-dados").count() == 0
     assert "Associado" not in pg.locator("body").inner_text()
